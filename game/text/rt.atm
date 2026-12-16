@@ -1,0 +1,192 @@
+;; rt.atm: what the generated missions call. The state of the game is the
+;; table `_G.S`, which is all that a saved game holds.
+import data, to, vector
+
+;; The plain name of a text, for a tag: the same rule as `key` in
+;; tools/convert/esdata.py.
+func key (s) {
+    val out = data.copy("")
+    var sep = false
+    loop _, b in s {
+        val c = if b>='A' && b<='Z' => b+32 => b
+        if (c>='a' && c<='z') || (c>='0' && c<='9') {
+            if sep && #out>0 {
+                set out@+ = '_'
+            }
+            set out@+ = c
+            set sep = false
+        } else {
+            set sep = true
+        }
+    }
+    out
+}
+
+func totag (prefix, s) {
+    to.tag(prefix ++ key(s), :name)
+}
+
+func replace (s, a, b) {
+    val out = data.copy("")
+    var i = 0
+    loop {
+        val p, q = vector.find(s, a, i)
+        until p == nil
+        set out ++= s@(i, p)
+        set out ++= b
+        set i = q
+    }
+    set out ++= s@(i, #s)
+    out
+}
+
+;; "A", "A and B", "A, B, and C" (Format::List)
+func list (ss) {
+    val W = _G.W
+    val out = data.copy("")
+    loop i, sy in ss {
+        if i > 0 {
+            set out ++= ifs {
+                #ss == 2    => " and "
+                i == #ss-1  => ", and "
+                else        => ", "
+            }
+        }
+        set out ++= (W.systems@sy).name
+    }
+    out
+}
+
+func sub (m, text) {
+    val S, W = (_G.S, _G.W)
+    val I = _G.Ms@(m.id)
+    val dst = W.planets@(I.dest)
+    val sys = (W.systems@(dst.sys)).name
+    var t = text
+    set t = replace(t, "<first>", S.first)
+    set t = replace(t, "<last>", S.last)
+    set t = replace(t, "<ship>", S.ship)
+    set t = replace(t, "<origin>", (W.planets@(m.origin)).name)
+    set t = replace(t, "<destination>", dst.name ++ " in the " ++ sys ++ " system")
+    set t = replace(t, "<planet>", dst.name)
+    set t = replace(t, "<system>", sys)
+    set t = replace(t, "<waypoints>", list(I.wps))
+    set t = replace(t, "<marks>", list(I.marks))
+    t
+}
+
+;; CONDITIONS
+
+func get (c) {
+    _G.S.cond@c || 0
+}
+func has (c) {
+    get(c) != 0
+}
+func cset (c, v) {
+    set _G.S.cond@c = v
+}
+func add (c, d) {
+    cset(c, get(c) + d)
+}
+func counter (m, what) {
+    totag("c_", (_G.Ms@(m.id)).name ++ ": " ++ what)
+}
+
+;; 0 to 99. A stand-in: the game draws from mt19937_64 (#22).
+func random () {
+    val S = _G.S
+    set S.seed = (S.seed * 1103515245 + 12345) % 2147483648
+    (S.seed // 65536) % 100
+}
+
+func any (xs, tags) {
+    loop _, t in tags {
+        if xs@t {
+            return true
+        }
+    }
+    false
+}
+func isin (x, tags) {
+    loop _, t in tags {
+        if x == t {
+            return true
+        }
+    }
+    false
+}
+
+;; WHAT THE PLAYER SEES
+
+func say (m, text) {
+    print(sub(m, text))
+}
+func dialog (m, text) {
+    print("[dialog] " ++ sub(m, text))
+}
+func options (m, opts) {
+    loop i, o in opts {
+        print(to.stringf("  %d)", i+1) ++ sub(m, o))
+    }
+}
+
+;; EFFECTS
+
+func log (m, text) {
+    print("[log] " ++ sub(m, text))
+}
+func logx (m, cat, head, text) {
+    print("[log] " ++ cat ++ " / " ++ head ++ ": " ++ sub(m, text))
+}
+func pay (n) {
+    set _G.S.credits += n
+    print(to.stringf("[credits] %d", _G.S.credits))
+}
+func event (c, days) {
+    vector.insert(_G.S.events, [day=_G.S.day+days, c=c])
+}
+func unmark (m, sy) {
+    loop i, x in m.marks {
+        if x == sy {
+            vector.remove(m.marks, i)
+            break
+        }
+    }
+}
+
+;; THE LIFE OF A MISSION (the counters of Mission::Do)
+
+func forget (m) {
+    val ms = _G.S.missions
+    loop i, x in ms {
+        if x == m {
+            vector.remove(ms, i)
+            break
+        }
+    }
+}
+func accepted (m) {
+    add(counter(m, "offered"), 1)
+    add(counter(m, "active"), 1)
+    print("[accepted] " ++ (_G.Ms@(m.id)).title)
+    emit @:global :accepted
+}
+func declined (m) {
+    add(counter(m, "offered"), 1)
+    add(counter(m, "declined"), 1)
+    :decline
+}
+func completed (m) {
+    add(counter(m, "active"), -1)
+    add(counter(m, "done"), 1)
+    forget(m)
+    print("[completed] " ++ (_G.Ms@(m.id)).title)
+}
+
+[
+    key=key, tag=totag, get=get, has=has, set=cset, add=add, random=random,
+    any=any, isin=isin, say=say, dialog=dialog, options=options,
+    log=log, logx=logx, pay=pay, event=event, unmark=unmark, forget=forget,
+    accepted=accepted, declined=declined, completed=completed,
+]

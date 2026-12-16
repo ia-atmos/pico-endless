@@ -1,0 +1,185 @@
+;; main.atm: missions of Endless Sky as tasks, played as text.
+;;
+;;      atmos main.atm < script
+;;
+;; A script is one command per line, and the output is what the player
+;; would read. `save` writes the state to $SAVE; `reload` saves, ends every
+;; task, and starts again from the file, as leaving the game and loading.
+import io, data, to, vector, os
+
+val rt = import "rt.atm"
+set _G.rt = rt
+val W = import "gen/world.atm"
+set _G.W = W
+val Ms = import "gen/missions.atm"
+set _G.Ms = Ms
+
+loop id, p in W.planets {
+    set p.id = id
+}
+
+val FILE = os.getenv("SAVE") || "save.atm"
+
+func fresh () {
+    [
+        first="Tracy", last="Tracer", ship="Trace One",
+        seed=1, day=0, credits=0,
+        at=nil, planet=nil, system=nil,
+        cond=[], events=[], missions=[], avail=[],
+    ]
+}
+
+func save (S) {
+    pin f = io.open(FILE, "w")
+    io.write(f, data.dump(S))
+}
+
+func load () {
+    pin f = io.open(FILE)
+    data.load(io.read(f, :all))
+}
+
+func first (xs, f) {
+    loop i, x in xs {
+        if f(x) {
+            return i
+        }
+    }
+    nil
+}
+
+task Game (S) {
+    pin missions = tasks()
+
+    ;; A new day: the events that are due happen (PlayerInfo::AdvanceDate).
+    val func day () {
+        set S.day += 1
+        loop {
+            val k = first(S.events, \(e) { e.day <= S.day })
+            until k == nil
+            rt.set((vector.remove(S.events, k)).c, 1)
+        }
+    }
+
+    ;; The missions that this landing may offer (PlayerInfo::CreateMissions):
+    ;; in the order of their names; a minor one only if it is alone.
+    val func create () {
+        val p = W.planets@(S.planet)
+        vector.clear(S.avail)
+        loop _, id in Ms.order {
+            val I = Ms@id
+            if rt.get(rt.tag("c_", I.name ++ ": offered")) < 1 && I.can(p) {
+                vector.insert(S.avail, id)
+            }
+        }
+        var i = 0
+        loop {
+            while #S.avail > 1 && i < #S.avail
+            if (Ms@(S.avail@i)).minor {
+                vector.remove(S.avail, i)
+            } else {
+                set i += 1
+            }
+        }
+    }
+
+    ;; Offers, one at a time, what is available at this place of the planet.
+    val task Offers (place) {
+        loop {
+            val k = first(S.avail, \(x) { (Ms@x).place == place })
+            until k == nil
+            val id = vector.remove(S.avail, k)
+            val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, marks=data.copy((Ms@id).marks)])
+            val T = (Ms@id).task
+            val t = spawn @missions T(m)
+            if m.at == nil {
+                await <t || :accepted>
+            }
+            if m.at == nil {
+                rt.forget(m)
+            }
+        }
+    }
+
+    ;; The missions of a loaded game: each resumes at its own path.
+    loop _, m in S.missions {
+        val T = (Ms@(m.id)).task
+        spawn @missions T(m)
+    }
+
+    goto S.at
+    ::play::
+    loop {
+        ;; IN FLIGHT
+        par :any {
+            loop {
+                val e = await :cmd.jump
+                set S.system = e@0
+                day()
+                print("== " ++ (W.systems@(S.system)).name)
+                emit :enter [S.system]
+            }
+        } with {
+            val e = await :cmd.land
+            set S.planet = e@0
+            set S.system = (W.planets@(S.planet)).sys
+        }
+
+        ;; LANDING: the missions react, then new ones are offered.
+        print("== landed on " ++ (W.planets@(S.planet)).name)
+        emit :land [S.planet]
+        create()
+        await Offers(:landing)
+
+        ;; LANDED: the only place where a game is saved.
+        set S.at = :play [:landed]
+        ::landed::
+        loop {
+            until par :any {
+                await :cmd.depart
+                true
+            } with {
+                await :cmd.spaceport
+                false
+            }
+            await Offers(:spaceport)
+            await Offers(:landing)
+        }
+        set S.at = nil
+        day()
+        print("== departed")
+    }
+}
+
+var again = false
+loop {
+    set _G.S = if again => load() => fresh()
+    val S = _G.S
+    pin game = spawn Game(S)
+    val more = loop {
+        val line = io.read()
+        until line == nil, false
+        val sp = vector.find(line, " ")
+        val cmd = if sp => line@(0, sp) => line
+        val arg = if sp => line@(sp+1, #line) => ""
+        match cmd {
+            ("save")   => save(S)
+            ("reload") => { save(S) ; break true }
+            else => {
+                print("> " ++ line)
+                match cmd {
+                    ("seed")      => { set S.seed = to.number(arg) }
+                    ("jump")      => emit :cmd.jump [rt.tag("s_", arg)]
+                    ("land")      => emit :cmd.land [rt.tag("p_", arg)]
+                    ("depart")    => emit :cmd.depart
+                    ("spaceport") => emit :cmd.spaceport
+                    ("choose")    => emit :choice [to.number(arg)]
+                    ("state")     => print(data.dump(S))
+                    else          => throw :error, "unknown command"
+                }
+            }
+        }
+    }
+    until !more
+    set again = true
+}

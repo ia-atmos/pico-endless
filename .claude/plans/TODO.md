@@ -20,6 +20,19 @@ M0 to M6; the documents of `doc/`.
 
 ## Open
 
+- #21 The text game against the official one: the same script, the same
+  texts and conditions. Needs a text log in the official game (its
+  dialogs, conversations, conditions) and scripted choices.
+- #22 The random generator of the game (mt19937_64 and the libstdc++
+  distributions), drawn in the same order; today a stand-in.
+- #23 The converter knows the fields of "Pact Recon 0" to "3" only. To
+  add, in the order the prologue needs them: named conversations, `npc`
+  with objectives, `stopover`, `deadline`, `to fail`, `on fail`,
+  `passengers` and `cargo`, jobs. It refuses what it does not know.
+- #24 A command the game does not expect (a `depart` with a
+  conversation open) is dropped in silence: make it an error.
+- #25 To report to the author, from the first use of `goto`
+  (`doc/compiler.md`, G1 to G3).
 - #19 From PORTS.md, not done: `tools/compare.sh` (first step that
   differs), `doc/state.md`, `doc/fidelity.md`, `doc/bench.md`,
   `doc/loc.md`, the pins of lang and env-pico.
@@ -37,6 +50,9 @@ M0 to M6; the documents of `doc/`.
 
 ## Done
 
+- #26 Missions as tasks, as text, with save and load by `goto`
+  (`game/text`): the four "Pact Recon" missions of the prologue; a run
+  with 22 reloads gives the same output as a run in one go.
 - #1 Target: the tag `v0.11.4` (author, 2026-12-16).
 - #8 The official integration tests pass with no screen: 45 of 45 one
   at a time; 3 fail at random when run 3 at a time.

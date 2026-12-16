@@ -1,0 +1,69 @@
+seed 7
+land Zug
+spaceport
+depart
+land Zug
+spaceport
+choose 1
+choose 2
+choose 1
+choose 1
+choose 1
+depart
+jump Alniyat
+jump Atria
+land Glaze
+depart
+jump Han
+jump Lesath
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+choose 1
+depart
+jump Alnasl
+land Glaze
+depart
+jump Alpha Arae
+jump Eber
+jump Wei
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+choose 1
+depart
+jump Antares
+jump Men
+jump Nunki
+jump Shaula
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+choose 1
+depart
+jump Boral
+land Glaze
+depart
+jump Hintar
+jump Naper
+jump Orvala
+land Glaze
+depart
+land Glaze
+state

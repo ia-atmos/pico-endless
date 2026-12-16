@@ -2,3 +2,4 @@ build/
 *.png
 !doc/**/*.png
 /official/
+/game/text/gen/

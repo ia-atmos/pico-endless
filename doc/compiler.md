@@ -36,3 +36,59 @@ once per frame, at 60 per second. State: reported.
 
 The world is a texture of a fixed size. `source` gives the zoom of a
 camera, not its position in an unbounded space. State: reported.
+
+## From the first use of `goto` (lang 33fd1a2, `game/text`)
+
+### G1. The program keeps the path by hand, and the path repeats the nesting
+
+Each point of progress is a `set` on the path, indexed by the position of
+its block in every level above it:
+
+```
+::active::
+par :any {
+    ::wps::
+    par :any {
+        ::all::
+        par :all {
+            await :enter &[:s_han]
+            set m.at@0@0@2 = :d         ;; branch 0 of active, 0 of wps, 2 of all
+            ::d::
+        } with { ... }
+```
+
+A converter writes the indexes without error. By hand, a new branch
+before this one changes them all, and a wrong index is a jump to another
+place, with no error. A way to ask "the path of here" would remove both
+the indexes and the `set`s. Status: to report to the author.
+
+### G2. The path must be set before anything that others react to
+
+```
+rt.accepted(m)                  ;; emits :accepted
+set m.at = :active [...]        ;; too late: who awaited :accepted saw nil
+```
+
+An `emit` runs to its end before the next statement, so who awakes reads
+the old path. It was a defect here (the mission was dropped as not
+accepted). The rule that follows: the `set` of the path comes first.
+Status: an idiom, to report.
+
+### G3. Who offers a mission cannot await "the offer ended"
+
+The mission is one task, from the offer to the end, so the task that
+offers them one at a time must wait for the offer alone, not for the
+task. Today: `if m.at == nil { await <t || :accepted> }`, which reads
+data to know where another task is. A task that could be awaited at a
+label (`await t :active`) would say it. Status: to report to the author.
+
+### Small ones
+
+- `where` and `set` are keywords, so no field or parameter has these
+  names; `tag` is a builtin and cannot be the name of a function. The
+  messages say so (`expected <id>`, `'tag' is a builtin`).
+- A name may not hide another, also the variables of two loops in a row
+  inside a `val x = loop i, e in xs { ... }` (`'i' hides the
+  declaration`): a search became a function.
+- A table kept in `_G` cannot be pinned (`invalid escape : table pinned`):
+  the state of the game is `set _G.S = ...`, with no `pin`.
