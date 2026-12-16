@@ -1,0 +1,94 @@
+;; How much does pico cost to draw N rotated sprites per frame?
+;;
+;;   atmos --env=$PICO main.atm <n> <mode> <image>
+;;
+;; Modes:
+;;   :none    the loop and the arithmetic, no pico call
+;;   :plain   one `draw.layer` per sprite, no rotation
+;;   :rotate  the rotation of today: it is an effect of the layer that is
+;;            drawn, so each sprite switches to its layer, sets the
+;;            effect, switches back, and draws (4 calls, 1 new table)
+;;   :reuse   as :rotate, with the effect table reused (4 calls, no table)
+;;
+;; Prints the CPU time inside the `:draw` reaction, per frame and per
+;; sprite. Run with PICO_ATM_FRAMES=<frames>:16.
+
+import math, os, to
+
+val args = [...]
+val N    = to.number(args@0)
+val MODE = to.tag(args@1)
+val PATH = args@2
+
+pico.open &[ title="pico-sprites", dim=['!', w=1280, h=720] ]
+pico.set.expert(true, 60)
+
+pin img = pico.layer.image [ path=PATH ]
+val world = pico.layer.world
+
+pin sprites = []
+loop i in N {
+    set sprites@+ = [
+        '!',
+        x = math.random(1280), y = math.random(720), h = 40,
+        vx = math.random() - 0.5, vy = math.random() - 0.5,
+        angle = math.random(360),
+    ]
+}
+
+pin eff = [ rotate=[angle=0] ]
+var total  = 0
+var frames = 0
+
+spawn {
+    loop on :frame {
+        loop _,s in sprites {
+            set s.x = (s.x + s.vx + 1280) % 1280
+            set s.y = (s.y + s.vy + 720) % 720
+            set s.angle = (s.angle + 1) % 360
+        }
+    }
+}
+
+spawn {
+    loop on :draw {
+        val t0 = os.clock()
+        match MODE {
+            :none => {
+                var acc = 0
+                loop _,s in sprites {
+                    set acc += s.angle
+                }
+            }
+            :plain => {
+                loop _,s in sprites {
+                    pico.output.draw.layer(img, s)
+                }
+            }
+            :rotate => {
+                loop _,s in sprites {
+                    pico.set.layer(img)
+                    pico.set.effect [ rotate=[angle=s.angle] ]
+                    pico.set.layer(world)
+                    pico.output.draw.layer(img, s)
+                }
+            }
+            :reuse => {
+                loop _,s in sprites {
+                    set eff.rotate.angle = s.angle
+                    pico.set.layer(img)
+                    pico.set.effect(eff)
+                    pico.set.layer(world)
+                    pico.output.draw.layer(img, s)
+                }
+            }
+        }
+        set total += os.clock() - t0
+        set frames += 1
+    }
+}
+
+await :quit
+val us = total * 1000000 / frames
+print(to.stringf("%-7s n=%-5d  %8.0f us/frame  %6.2f us/sprite",
+    MODE, N, us, us / N))
