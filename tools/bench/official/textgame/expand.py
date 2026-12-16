@@ -7,7 +7,7 @@ A plan is a script where a line
     until TEXT: CMD; CMD...
 
 repeats the commands until the game prints a line that starts with TEXT
-(at most 50 times). Where an offer comes depends on the random numbers
+(at most 200 times). Where an offer comes depends on the random numbers
 of the game, and so on the seed and on where the plan reloads.
 """
 import subprocess
@@ -32,7 +32,7 @@ def main():
             continue
         text, cmds = line[len('until '):].split(':', 1)
         cmds = [c.strip() for c in cmds.split(';')]
-        for _ in range(50):
+        for _ in range(200):
             script += cmds
             out = play(args, script)
             if '==> ERROR' in out:
@@ -41,7 +41,7 @@ def main():
             if any(l.startswith(text) for b in last for l in b.splitlines()):
                 break
         else:
-            sys.exit('expand: no "%s" after 50 times' % text)
+            sys.exit('expand: no "%s" after 200 times' % text)
     print('\n'.join(script))
 
 

@@ -133,7 +133,7 @@ task Game (S) {
     ;; mission accepted with no question says so as it is spawned.
     val task Offer (k) {
         val id = vector.remove(S.avail, k)
-        val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, marks=data.copy((Ms@id).marks)])
+        val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, dest=(Ms@id).dest || S.planet, marks=data.copy((Ms@id).marks)])
         par :any {
             await :offered
         } with {

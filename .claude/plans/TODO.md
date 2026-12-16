@@ -20,10 +20,18 @@ M0 to M6; the documents of `doc/`.
 
 ## Open
 
-- #23 The converter knows the fields of "Pact Recon 0" to "3" only. To
-  add, in the order the prologue needs them: named conversations, `npc`
-  with objectives, `stopover`, `deadline`, `to fail`, `on fail`,
-  `passengers` and `cargo`, jobs. It refuses what it does not know.
+- #23 The converter, over the 45 missions of the prologue (`free worlds
+  0 prologue.txt`). Done: Pact Recon 0-3, Pact Questioning (conditions
+  with arithmetic, no destination, offer effects as the offer opens).
+  What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
+  objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
+  the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,
+  `autosave` 7, `invisible` 4, `near` 3 (jumps on the map), `non-blocking`
+  3, `blocked` 2, `clearance` 2 (no fine there: a draw less), `repeat`,
+  `cargo`, `substitutions`; effects `fail`, reputation, `salary`,
+  `outfit`. And before them: the FW missions need the campaign events
+  that change the map (governments of planets and systems), which the
+  world of the port does not change yet.
 - #27 `<marks>` and `<waypoints>` are listed by the game in the order
   of their addresses in memory (sets of pointers); the port lists them
   in the order of the data. Known difference, `tst/missions/known.sed`.

@@ -60,7 +60,7 @@ func list (ss) {
 func sub (m, text) {
     val S, W = (_G.S, _G.W)
     val I = _G.Ms@(m.id)
-    val dst = W.planets@(I.dest)
+    val dst = W.planets@(m.dest)
     val sys = (W.systems@(dst.sys)).name
     var t = text
     set t = replace(t, "<first>", S.first)
@@ -148,6 +148,15 @@ func real () {
         print(to.stringf("[draw] real %f", r))
     }
     r
+}
+
+;; Division in conditions (ConditionSet.cpp): by zero, a / 0 is the
+;; largest number and a % 0 is a; else as C, towards zero.
+func div (a, b) {
+    `:number.integer (int64_t) ($b:int ? $a:int / $b:int : INT64_MAX)`
+}
+func mod (a, b) {
+    `:number.integer (int64_t) ($b:int ? $a:int % $b:int : $a:int)`
 }
 
 ;; The condition `random`: 0 to 99.
@@ -264,7 +273,7 @@ func completed (m) {
 
 [
     key=key, tag=totag, get=get, has=has, set=cset, add=add, random=random,
-    seed=seed, int=int, real=real, inst=inst, fine=fine, offer=offer,
+    seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, unmark=unmark, forget=forget,
     accepted=accepted, declined=declined, deferred=deferred, completed=completed,

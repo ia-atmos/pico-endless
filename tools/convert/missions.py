@@ -122,10 +122,53 @@ def cond1(n):
         return "false"
     if t[0] in ("and", "or") and len(t) == 1:
         return "(" + cond(n.kids, " && " if t[0] == "and" else " || ") + ")"
-    if len(t) == 3 and t[1] in ("==", "!=", "<", ">", "<=", ">=") and t[2].lstrip("-").isdigit():
-        lhs = "rt.random()" if t[0] == "random" else "rt.get(:c_%s)" % key(t[0])
-        return "(%s %s %s)" % (lhs, t[1], t[2])
+    if len(t) >= 2:
+        return expr(n, t)
     die(n, "unknown condition")
+
+# ConditionSet::ParseFromInfix: * / % over + - over the comparisons, from
+# the left; an operand is a number, a condition (`random` draws), or an
+# expression in parentheses. Evaluated from the left, as the game does.
+PREC = {"*": 6, "/": 6, "%": 6, "+": 5, "-": 5,
+        "==": 3, "!=": 3, "<": 3, ">": 3, "<=": 3, ">=": 3}
+
+def expr(n, toks):
+    pos = [0]
+    def peek():
+        return toks[pos[0]] if pos[0] < len(toks) else None
+    def operand():
+        t = peek()
+        if t is None:
+            die(n, "an expression ends too soon")
+        pos[0] += 1
+        if t == "(":
+            e = binary(0)
+            if peek() != ")":
+                die(n, "a parenthesis is not closed")
+            pos[0] += 1
+            return e
+        if t in PREC or t == ")":
+            die(n, "an operand expected")
+        if t.lstrip("-").isdigit():
+            return t
+        return "rt.random()" if t == "random" else "rt.get(:c_%s)" % key(t)
+    def binary(minp):
+        lhs = operand()
+        while peek() in PREC and PREC[peek()] > minp:
+            op = peek()
+            pos[0] += 1
+            rhs = binary(PREC[op])
+            if op in ("/", "%"):
+                lhs = "rt.%s(%s, %s)" % ("div" if op == "/" else "mod", lhs, rhs)
+            else:
+                lhs = "(%s %s %s)" % (lhs, op, rhs)
+        return lhs
+    e = binary(0)
+    if peek() is not None:
+        die(n, "unknown condition")
+    if not any(o in toks for o in ("==", "!=", "<", ">", "<=", ">=")):
+        e = "(%s != 0)" % e
+    return e
 
 def cond(nodes, op=" && "):
     return op.join(cond1(n) for n in nodes) or "true"
@@ -206,18 +249,22 @@ def effects(m, nodes):
     return log + pay + ev + cnd
 
 def action(m, n, convs):
-    """An action that is not the offer: its dialog or conversation first, as
-    MissionAction::Do, then its effects."""
-    out, rest = [], []
+    """An action that is not the offer, as MissionAction::Do: its dialog or
+    conversation opens, its effects happen at once, then the conversation
+    is awaited."""
+    out, conv, rest = [], None, []
     for k in n.kids:
         if k.toks[0] == "dialog":
             out.append("rt.dialog(m, %s)" % s(m["pay"](text_of(k, k.toks[1:]))))
         elif k.toks[0] == "conversation" and len(k.toks) == 1:
-            out.append("await %s(m)" % conversation(m, k, convs))
+            conv = conversation(m, k, convs)
         elif k.toks[0] == "conversation":
             die(k, "a named conversation")
         else:
             rest.append(k)
+    if conv:
+        return (["do {", "    pin c = spawn %s(m)" % conv] + ["    " + e for e in effects(m, rest)]
+                + ["    await c", "}"])
     return out + effects(m, rest)
 
 # -------------------------------------------------------- conversations
@@ -310,8 +357,8 @@ def mission(node):
             dropped.append("%s: npc of %r (ships: there is no flight yet)" % (n.at(), name))
         else:
             die(n, "unknown mission field")
-    if not m["dest"]:
-        die(node, "no destination")
+    # With no destination, the mission ends where it was offered
+    # (Mission::Instantiate): m.dest is set by who offers it.
     done = m["on"].get("complete")
     pays = [k for k in (done.kids if done else []) if k.toks[0] == "payment"]
     if pays:
@@ -348,29 +395,34 @@ def task(m, convs):
     L = ["goto m.at"]
     # OFFER: a conversation, a dialog to accept or decline, or nothing.
     off = m["on"].get("offer")
-    rest = []
-    asked = False
+    # Its effects happen as it opens (MissionAction::Do), before the answer.
+    rest, conv, dialog = [], None, None
     for k in (off.kids if off else []):
         if k.toks[0] == "conversation" and len(k.toks) == 1:
-            L += ["do {", "    val end = await %s(m)" % conversation(m, k, convs),
-                  "    match end {",
-                  "        :accept  => nil",
-                  "        :defer   => return rt.deferred(m)",
-                  "        else     => return rt.declined(m)", "    }", "}"]
-            asked = True
+            conv = conversation(m, k, convs)
         elif k.toks[0] == "dialog":
-            L += ["rt.offer(m, %s)" % s(m["pay"](text_of(k, k.toks[1:]))),
-                  "do {", "    val c = await :choice", "    if c@0 == 2 {",
-                  "        return rt.declined(m)", "    }", "}"]
-            asked = True
+            dialog = s(m["pay"](text_of(k, k.toks[1:])))
         elif k.toks[0] == "conversation":
             die(k, "a named conversation")
         else:
             rest.append(k)
-    L += effects(m, rest)
+    eff = effects(m, rest)
+    if conv:
+        L += ["do {", "    pin c = spawn %s(m)" % conv] + ["    " + e for e in eff]
+        L += ["    val end = await c",
+              "    match end {",
+              "        :accept  => nil",
+              "        :defer   => return rt.deferred(m)",
+              "        else     => return rt.declined(m)", "    }", "}"]
+    elif dialog:
+        L += ["rt.offer(m, %s)" % dialog] + eff
+        L += ["do {", "    val c = await :choice", "    if c@0 == 2 {",
+              "        return rt.declined(m)", "    }", "}"]
+    else:
+        L += eff
 
     # ACTIVE: the path of a new mission, then the level that a load enters.
-    dest = m["dest"][0]
+    dest = "m.dest"
     visit = action(m, m["on"]["visit"], convs) if "visit" in m["on"] else []
     n = len(m["wps"])
     L += ["rt.accepted(m)"]
@@ -417,7 +469,7 @@ def info(m):
     return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s,\n"
             "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
-               "true" if m["minor"] else "false", m["dest"][0],
+               "true" if m["minor"] else "false", m["dest"][0] if m["dest"] else "nil",
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
                ", ".join(str(d) for d in draws(m)), can))
 
