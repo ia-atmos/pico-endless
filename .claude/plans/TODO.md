@@ -20,15 +20,16 @@ M0 to M6; the documents of `doc/`.
 
 ## Open
 
-- #21 The text game against the official one: the same script, the same
-  texts and conditions. Needs a text log in the official game (its
-  dialogs, conversations, conditions) and scripted choices.
-- #22 The random generator of the game (mt19937_64 and the libstdc++
-  distributions), drawn in the same order; today a stand-in.
 - #23 The converter knows the fields of "Pact Recon 0" to "3" only. To
   add, in the order the prologue needs them: named conversations, `npc`
   with objectives, `stopover`, `deadline`, `to fail`, `on fail`,
   `passengers` and `cargo`, jobs. It refuses what it does not know.
+- #27 `<marks>` and `<waypoints>` are listed by the game in the order
+  of their addresses in memory (sets of pointers); the port lists them
+  in the order of the data. Known difference, `tst/missions/known.sed`.
+- #28 The oracle leaves out what draws and is not missions (news,
+  economy, fleets) and mission NPCs; the port must draw them too when
+  it has them, in the same order.
 - #24 A command the game does not expect (a `depart` with a
   conversation open) is dropped in silence: make it an error.
 - #25 G1 to G3 of `doc/compiler.md` were sent to `atmos-goto`
@@ -36,9 +37,17 @@ M0 to M6; the documents of `doc/`.
 
 ## Done
 
+- #21 The text game against the official one: `es-textgame`
+  (`tools/bench/official/textgame`) plays the same scripts; the port's
+  transcripts are equal to it (254 lines in one go, 178 with 6 reloads),
+  but for #27.
+- #22 The random generator of the game in the port: mt19937_64 and the
+  draws of `Random::Int` and `Real`, where the game draws for missions;
+  per-frame offers as `PlanetPanel::Step`; a load seeds again.
 - #26 Missions as tasks, as text, with save and load by `goto`
   (`game/text`): the four "Pact Recon" missions of the prologue; a run
-  with 22 reloads gives the same output as a run in one go.
+  with 22 reloads gave the same output as a run in one go (no longer a
+  property: the game seeds again at each load, #22).
 - #1 Target: the tag `v0.11.4` (author, 2026-12-16).
 - #8 The official integration tests pass with no screen: 45 of 45 one
   at a time; 3 fail at random when run 3 at a time.

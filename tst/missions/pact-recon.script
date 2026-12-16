@@ -1,4 +1,9 @@
-seed 7
+seed 1
+spaceport
+depart
+land Zug
+spaceport
+depart
 land Zug
 spaceport
 depart
@@ -9,13 +14,41 @@ choose 2
 choose 1
 choose 1
 choose 1
+cond Pact Recon 0: offered
 depart
 jump Alniyat
 jump Atria
-land Glaze
-depart
 jump Han
 jump Lesath
+jump Aldhibain
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
 land Glaze
 depart
 land Glaze
@@ -30,11 +63,14 @@ land Glaze
 choose 1
 depart
 jump Alnasl
-land Glaze
-depart
 jump Alpha Arae
 jump Eber
 jump Wei
+jump Aldhibain
+land Glaze
+depart
+land Glaze
+depart
 land Glaze
 depart
 land Glaze
@@ -48,6 +84,13 @@ jump Antares
 jump Men
 jump Nunki
 jump Shaula
+jump Aldhibain
+land Glaze
+depart
+land Glaze
+depart
+land Glaze
+depart
 land Glaze
 depart
 land Glaze
@@ -58,12 +101,12 @@ land Glaze
 choose 1
 depart
 jump Boral
+jump Aldhibain
 land Glaze
 depart
 jump Hintar
 jump Naper
 jump Orvala
+jump Aldhibain
 land Glaze
-depart
-land Glaze
-state
+cond fw located pirate fleet

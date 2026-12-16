@@ -1,29 +1,44 @@
 #!/bin/sh
 # The suite. Needs the official tree (tools/official.sh fetch): the
 # missions are converted from it, and none of its text is kept here.
+#
+# Each tst/missions/<n>.plan is expanded into <n>.script in the oracle
+# (the official game's mission logic, tools/official.sh textgame), which
+# finds where the random offers come. The port plays the script, and its
+# transcript must have the sum in <n>.sum; with the oracle built, the
+# script is expanded again and the two transcripts are compared, after
+# the known differences of known.sed.
 set -e
 cd "$(dirname "$0")/.."
+ROOT=$(cd .. && pwd)
 . tools/env.sh
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+MS="Pact Recon 0|Pact Recon 1|Pact Recon 2|Pact Recon 3"
+ORACLE=tools/bench/official/textgame
 
+IFS='|'
 python3 tools/convert/missions.py "$ES" game/text/gen \
-    "human/free worlds 0 prologue.txt" \
-    "Pact Recon 0" "Pact Recon 1" "Pact Recon 2" "Pact Recon 3" 2>/dev/null
-
-for s in tst/missions/*.script; do
-    n=$(basename "$s" .script)
-    # 1. played in one go
-    "$ATMOS" game/text/main.atm < "$s" > "$TMP/$n.out"
-    # 2. the same, leaving the game and loading it back before each
-    #    take-off and each visit to the spaceport
-    sed 's/^\(depart\|spaceport\)$/reload\n\1/' "$s" > "$TMP/$n.reload"
-    SAVE="$TMP/$n.save" "$ATMOS" game/text/main.atm < "$TMP/$n.reload" > "$TMP/$n.out2"
-    cmp "$TMP/$n.out" "$TMP/$n.out2"
-    # 3. against the transcript of the last accepted run, by its sum
-    sum=$(sha256sum < "$TMP/$n.out" | cut -d' ' -f1)
+    "human/free worlds 0 prologue.txt" $MS 2>/dev/null
+[ -x "$ES/build/rel/es-textgame" ] && oracle=yes || oracle=
+for p in tst/missions/*.plan; do
+    n=$(basename "$p" .plan)
+    s=tst/missions/$n.script
+    if [ "$oracle" ]; then
+        python3 "$ORACLE/expand.py" tst/missions/start.txt $MS < "$p" > "$TMP/$n.script"
+        cmp "$TMP/$n.script" "$s" || { echo "FAIL $n: the plan expands to another script"; exit 1; }
+    fi
+    SAVE="$TMP/$n.save" "$ATMOS" game/text/main.atm < "$s" > "$TMP/$n.port"
+    sum=$(sha256sum < "$TMP/$n.port" | cut -d' ' -f1)
     if [ "$sum" != "$(cat "tst/missions/$n.sum")" ]; then
         echo "FAIL $n: transcript changed ($sum)"; exit 1
     fi
-    echo "ok $n: $(grep -c '^reload' "$TMP/$n.reload") reloads, $(wc -l < "$TMP/$n.out") lines"
+    how="by its sum"
+    if [ "$oracle" ]; then
+        "$ORACLE/run.sh" tst/missions/start.txt $MS < "$s" | sed -f tst/missions/known.sed > "$TMP/$n.oracle"
+        diff "$TMP/$n.oracle" "$TMP/$n.port" > "$TMP/$n.diff" || {
+            echo "FAIL $n: the port differs from the oracle"; head -20 "$TMP/$n.diff"; exit 1; }
+        how="equal to the oracle"
+    fi
+    echo "ok $n: $(grep -c '^reload' "$s" || true) reloads, $(wc -l < "$TMP/$n.port") lines, $how"
 done

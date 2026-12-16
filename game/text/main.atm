@@ -20,11 +20,12 @@ loop id, p in W.planets {
 
 val FILE = os.getenv("SAVE") || "save.atm"
 
+;; The saved game of tst/missions/start.txt: landed on Zug, as loaded.
 func fresh () {
     [
         first="Tracy", last="Tracer", ship="Trace One",
-        seed=1, day=0, credits=0,
-        at=nil, planet=nil, system=nil,
+        day=0, credits=0,
+        at=:play [:landed], planet=:p_zug, system=:s_zubeneschamali,
         cond=[], events=[], missions=[], avail=[],
     ]
 }
@@ -62,13 +63,15 @@ task Game (S) {
     }
 
     ;; The missions that this landing may offer (PlayerInfo::CreateMissions):
-    ;; in the order of their names; a minor one only if it is alone.
+    ;; in the order of their names, each new one with its draws; a minor
+    ;; one only if it is alone (SortMissions).
     val func create () {
         val p = W.planets@(S.planet)
         vector.clear(S.avail)
         loop _, id in Ms.order {
             val I = Ms@id
-            if rt.get(rt.tag("c_", I.name ++ ": offered")) < 1 && I.can(p) {
+            if I.can(p) {
+                rt.inst(I)
                 vector.insert(S.avail, id)
             }
         }
@@ -83,20 +86,56 @@ task Game (S) {
         }
     }
 
-    ;; Offers, one at a time, what is available at this place of the planet.
-    val task Offers (place) {
-        loop {
-            val k = first(S.avail, \(x) { (Ms@x).place == place })
-            until k == nil
-            val id = vector.remove(S.avail, k)
-            val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, marks=data.copy((Ms@id).marks)])
-            val T = (Ms@id).task
-            val t = spawn @missions T(m)
-            if m.at == nil {
-                await <t || :accepted>
+    ;; The first mission of this place that can be offered now
+    ;; (PlayerInfo::MissionToOffer): each one asked draws again.
+    val func offerable (place) {
+        val p = W.planets@(S.planet)
+        first(S.avail, \(x) { (Ms@x).place == place && (Ms@x).can(p) })
+    }
+
+    ;; One frame of the planet, or of its spaceport (PlanetPanel::Step,
+    ;; SpaceportPanel::Step): the mission it offers, or nil, after the
+    ;; draws of PlayerInfo::HandleBlockedMissions.
+    val func frame (place) {
+        val k = ifs {
+            place == :landing => offerable(:landing)
+            else => offerable(:spaceport) || offerable(:landing)
+        }
+        if k == nil {
+            val p = W.planets@(S.planet)
+            loop _, x in S.avail {
+                if (Ms@x).place == place {
+                    (Ms@x).can(p)
+                }
             }
-            if m.at == nil {
-                rt.forget(m)
+        }
+        k
+    }
+
+    ;; An offer: the mission asks, and is kept if accepted.
+    val task Offer (k) {
+        val id = vector.remove(S.avail, k)
+        val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, marks=data.copy((Ms@id).marks)])
+        val T = (Ms@id).task
+        val t = spawn @missions T(m)
+        if m.at == nil {
+            await <t || :accepted>
+        }
+        if m.at == nil {
+            rt.forget(m)
+        }
+    }
+
+    ;; The frames after each command (:settle), until one offers nothing.
+    ;; An offer waits for the player; the command that ends it settles.
+    val task Place (place) {
+        loop {
+            await :settle
+            loop {
+                val k = frame(place)
+                until k == nil
+                await Offer(k)
+                await :settle
             }
         }
     }
@@ -125,37 +164,44 @@ task Game (S) {
             set S.system = (W.planets@(S.planet)).sys
         }
 
-        ;; LANDING: the missions react, then new ones are offered.
+        ;; LANDING (PlayerInfo::Land): the authorities, the missions,
+        ;; then new ones.
         print("== landed on " ++ (W.planets@(S.planet)).name)
+        rt.fine(W.planets@(S.planet))
         emit :land [S.planet]
         create()
-        await Offers(:landing)
 
-        ;; LANDED: the only place where a game is saved.
+        ;; LANDED: the only place where a game is saved. The planet, then
+        ;; maybe its spaceport, until the take-off.
         set S.at = :play [:landed]
         ::landed::
-        loop {
-            until par :any {
-                await :cmd.depart
-                true
-            } with {
-                await :cmd.spaceport
-                false
+        watching :cmd.depart {
+            watching :cmd.spaceport {
+                await Place(:landing)
             }
-            await Offers(:spaceport)
-            await Offers(:landing)
+            set S.at = :play [:landed [:port]]
+            ::port::
+            await Place(:spaceport)
         }
         set S.at = nil
+        vector.clear(S.avail)
         day()
         print("== departed")
     }
 }
 
+;; Commands. The seed is of the process, as Random::SetFixedSeed: a load
+;; seeds the generator with it again (PlayerInfo::Clear).
+var fixed = nil
 var again = false
 loop {
     set _G.S = if again => load() => fresh()
     val S = _G.S
+    if fixed {
+        rt.seed(fixed)
+    }
     pin game = spawn Game(S)
+    emit :settle
     val more = loop {
         val line = io.read()
         until line == nil, false
@@ -168,15 +214,16 @@ loop {
             else => {
                 print("> " ++ line)
                 match cmd {
-                    ("seed")      => { set S.seed = to.number(arg) }
+                    ("seed")      => { set fixed = to.number(arg) ; rt.seed(fixed) }
                     ("jump")      => emit :cmd.jump [rt.tag("s_", arg)]
                     ("land")      => emit :cmd.land [rt.tag("p_", arg)]
                     ("depart")    => emit :cmd.depart
                     ("spaceport") => emit :cmd.spaceport
                     ("choose")    => emit :choice [to.number(arg)]
-                    ("state")     => print(data.dump(S))
+                    ("cond")      => print(arg ++ " = " ++ to.string(rt.get(rt.tag("c_", arg))))
                     else          => throw :error, "unknown command"
                 }
+                emit :settle
             }
         }
     }

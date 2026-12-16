@@ -1,6 +1,6 @@
 ;; rt.atm: what the generated missions call. The state of the game is the
 ;; table `_G.S`, which is all that a saved game holds.
-import data, to, vector
+import data, to, vector, os
 
 ;; The plain name of a text, for a tag: the same rule as `key` in
 ;; tools/convert/esdata.py.
@@ -93,11 +93,81 @@ func counter (m, what) {
     totag("c_", (_G.Ms@(m.id)).name ++ ": " ++ what)
 }
 
-;; 0 to 99. A stand-in: the game draws from mt19937_64 (#22).
+;; RANDOM NUMBERS: the generator of the game (Random.cpp), mt19937_64 as
+;; libstdc++ has it, with the same draws: `int(n)` is Random::Int(n) and
+;; `real()` is Random::Real(). With ES_DRAWS set, each draw is printed as
+;; the official build prints it (tools/bench/official/textgame).
+
+```:prelude.c
+#include <stdint.h>
+static uint64_t es_mt[312];
+static int es_mti = 312;
+static void es_seed (uint64_t s) {
+    es_mt[0] = s;
+    for (int i = 1; i < 312; i++) {
+        es_mt[i] = 6364136223846793005ULL * (es_mt[i-1] ^ (es_mt[i-1] >> 62)) + (uint64_t)i;
+    }
+    es_mti = 312;
+}
+static uint64_t es_next (void) {
+    if (es_mti >= 312) {
+        for (int i = 0; i < 312; i++) {
+            uint64_t x = (es_mt[i] & 0xFFFFFFFF80000000ULL) | (es_mt[(i+1) % 312] & 0x7FFFFFFFULL);
+            uint64_t y = x >> 1;
+            if (x & 1) y ^= 0xB5026F5AA96619E9ULL;
+            es_mt[i] = es_mt[(i+156) % 312] ^ y;
+        }
+        es_mti = 0;
+    }
+    uint64_t x = es_mt[es_mti++];
+    x ^= (x >> 29) & 0x5555555555555555ULL;
+    x ^= (x << 17) & 0x71D67FFFEDA60000ULL;
+    x ^= (x << 37) & 0xFFF7EEE000000000ULL;
+    x ^= (x >> 43);
+    return x;
+}
+static uint32_t es_int (uint32_t n) { return (uint32_t)(((es_next() >> 32) * (uint64_t)n) >> 32); }
+static double es_real (void) { double r = (double)es_next() / 18446744073709551616.0; return r >= 1 ? 0x1.fffffffffffffp-1 : r; }
+```
+
+val DRAWS = os.getenv("ES_DRAWS")
+
+func seed (n) {
+    `es_seed((uint64_t) $n:int);`
+}
+func int (n) {
+    val r = `:number.integer (int64_t) es_int((uint32_t) $n:int)`
+    if DRAWS {
+        print(to.stringf("[draw] int %d %f", n, r))
+    }
+    r
+}
+func real () {
+    val r = `:number.float es_real()`
+    if DRAWS {
+        print(to.stringf("[draw] real %f", r))
+    }
+    r
+}
+
+;; The condition `random`: 0 to 99.
 func random () {
-    val S = _G.S
-    set S.seed = (S.seed * 1103515245 + 12345) % 2147483648
-    (S.seed // 65536) % 100
+    int(100)
+}
+
+;; The draws of a new mission (Mission::Instantiate): events and phrases.
+func inst (I) {
+    loop _, n in I.inst {
+        int(n)
+    }
+}
+
+;; The check of the authorities at a landing (PlayerInfo::Fine,
+;; Politics::Fine): a scan, if they notice, of the outfits of the one ship.
+func fine (p) {
+    if p.fine && real() <= p.security {
+        real()
+    }
 }
 
 func any (xs, tags) {
@@ -124,6 +194,9 @@ func say (m, text) {
 }
 func dialog (m, text) {
     print("[dialog] " ++ sub(m, text))
+}
+func offer (m, text) {
+    print("[offer] " ++ sub(m, text))
 }
 func options (m, opts) {
     loop i, o in opts {
@@ -186,6 +259,7 @@ func completed (m) {
 
 [
     key=key, tag=totag, get=get, has=has, set=cset, add=add, random=random,
+    seed=seed, int=int, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, unmark=unmark, forget=forget,
     accepted=accepted, declined=declined, completed=completed,

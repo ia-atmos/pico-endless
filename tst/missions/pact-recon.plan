@@ -1,0 +1,47 @@
+seed 1
+spaceport
+until You can't: depart; land Zug; spaceport
+choose 1
+choose 2
+choose 1
+choose 1
+choose 1
+cond Pact Recon 0: offered
+depart
+jump Alniyat
+jump Atria
+jump Han
+jump Lesath
+jump Aldhibain
+land Glaze
+until [offer]: depart; land Glaze
+choose 1
+depart
+jump Alnasl
+jump Alpha Arae
+jump Eber
+jump Wei
+jump Aldhibain
+land Glaze
+until [offer]: depart; land Glaze
+choose 1
+depart
+jump Antares
+jump Men
+jump Nunki
+jump Shaula
+jump Aldhibain
+land Glaze
+until [offer]: depart; land Glaze
+choose 1
+depart
+jump Boral
+jump Aldhibain
+land Glaze
+depart
+jump Hintar
+jump Naper
+jump Orvala
+jump Aldhibain
+land Glaze
+cond fw located pirate fleet

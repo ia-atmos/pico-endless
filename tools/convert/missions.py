@@ -32,7 +32,7 @@ everything = read_all(ES)
 planets, systems, phrases = {}, {}, {}
 for n in everything:
     if n.toks[0] == "phrase" and len(n.toks) == 2:
-        phrases.setdefault(n.toks[1], n)
+        phrases.setdefault(n.toks[1], []).append(n)
     if n.toks[0] == "system" and n.toks[1] not in systems:
         sy = systems[n.toks[1]] = dict(name=n.toks[1], gov="Uninhabited", attrs=[], objs=[])
         def objects(node):
@@ -48,12 +48,21 @@ for n in everything:
             if k.toks[0] == "attributes":
                 sy["attrs"] += k.toks[1:]
     if n.toks[0] == "planet" and n.toks[1] not in planets:
-        pl = planets[n.toks[1]] = dict(name=n.toks[1], gov=None, attrs=[])
+        pl = planets[n.toks[1]] = dict(name=n.toks[1], gov=None, attrs=[], security=0.25, served=False)
         for k in n.kids:
             if k.toks[0] == "government":
                 pl["gov"] = k.toks[1]
             if k.toks[0] == "attributes":
                 pl["attrs"] += k.toks[1:]
+            if k.toks[0] == "security":
+                pl["security"] = float(k.toks[1]) if len(k.toks) > 1 else 0.0
+            # Planet::inhabited: a port, a required reputation, defense fleets.
+            if k.toks[0] in ("spaceport", "port", "required reputation", "tribute"):
+                pl["served"] = True
+# Governments with zones of enforcement (Government::CanEnforce): the
+# converter does not know them yet.
+enforcing = {n.toks[1] for n in everything if n.toks[0] == "government" and len(n.toks) == 2
+             and any(k.toks[0] == "enforces" for k in n.kids)}
 for sy in systems.values():
     for o in sy["objs"]:
         if o in planets and "sys" not in planets[o]:
@@ -87,8 +96,14 @@ def write_world():
         for n in sorted(landable):
             p = landable[n]
             attrs = ", ".join("a_%s=true" % key(a) for a in p["attrs"])
-            f.write("        p_%s = [name=%s, sys=:s_%s, gov=:g_%s, attrs=[%s]],\n"
-                    % (key(n), s(n), key(p["sys"]), key(p["gov"]), attrs))
+            # PlayerInfo::Fine: the authorities of an inhabited planet check
+            # each landing.
+            if p["gov"] in enforcing:
+                raise SystemExit("planet %r: its government has zones of enforcement" % n)
+            fine = p["served"] and "uninhabited" not in p["attrs"]
+            f.write("        p_%s = [name=%s, sys=:s_%s, gov=:g_%s, attrs=[%s], fine=%s, security=%r],\n"
+                    % (key(n), s(n), key(p["sys"]), key(p["gov"]), attrs,
+                       "true" if fine else "false", p["security"]))
         f.write("    ],\n    systems = [\n")
         for n in sorted(systems):
             f.write("        s_%s = [name=%s],\n" % (key(n), s(n)))
@@ -137,14 +152,21 @@ def source(m, nodes):
 
 # -------------------------------------------------------------- actions
 
-def text_of(n, toks):
-    """A dialog: a text, more paragraphs as children, or a phrase."""
+def text_of(n, toks, draws=None):
+    """A dialog: a text, more paragraphs as children, or a phrase. A phrase
+    draws when the mission is instantiated (Phrase::Get): its sentence,
+    then its word, by weight; only phrases with no choice are known."""
     if toks and toks[0] == "phrase":
-        p = phrases.get(toks[1]) or die(n, "unknown phrase")
+        ps = phrases.get(toks[1]) or die(n, "unknown phrase")
+        p = ps[0]
         words = [k for k in p.kids if k.toks[0] == "word"]
-        if len(p.kids) != 1 or len(words) != 1 or len(words[0].kids) != 1 or len(words[0].kids[0].toks) != 1:
+        if len(ps) != 1 or len(p.kids) != 1 or len(words) != 1 or len(words[0].kids) != 1 \
+                or len(words[0].kids[0].toks) not in (1, 2) or "${" in words[0].kids[0].toks[0]:
             die(n, "a phrase with a choice")
-        return words[0].kids[0].toks[0]
+        w = words[0].kids[0].toks
+        if draws is not None:
+            draws += [1, max(1, int(w[1])) if len(w) == 2 else 1]
+        return w[0]
     parts = list(toks) + [k.toks[0] for k in n.kids]
     if not parts or any(len(k.toks) != 1 for k in n.kids):
         die(n, "unknown dialog")
@@ -163,7 +185,9 @@ def effects(m, nodes):
         elif t[0] == "payment" and len(t) == 2:
             pay.append("rt.pay(%s)" % t[1])
         elif t[0] == "event" and len(t) in (2, 3):
-            ev.append("rt.event(:c_event_%s, %s)" % (key(t[1]), t[2] if len(t) == 3 else 0))
+            # One day by default; GameAction::Instantiate draws the day of a
+            # range, here of one day only.
+            ev.append("rt.event(:c_event_%s, %s)" % (key(t[1]), t[2] if len(t) == 3 else 1))
         elif t[0] == "set" and len(t) == 2:
             cnd.append("rt.set(:c_%s, 1)" % key(t[1]))
         elif t[0] == "clear" and len(t) == 2:
@@ -293,6 +317,32 @@ def mission(node):
         m["pay"] = lambda t: t.replace("<payment>", credits(int(pays[0].toks[1])))
     return m
 
+# The order of the actions in Mission::Instantiate: of the enum Trigger.
+TRIGGERS = ["complete", "offer", "accept", "decline", "fail", "abort", "defer",
+            "visit", "stopover", "waypoint", "daily", "disabled"]
+
+def draws(m):
+    """What a new mission draws (Mission::Instantiate): for each action, the
+    day of each event (GameAction::Instantiate), then its phrase."""
+    out = []
+    def act(n):
+        evs = [k for k in n.kids if k.toks[0] == "event"]
+        if len(evs) > 1:
+            die(n, "more than one event in an action (their order is of pointers)")
+        out.extend(1 for _ in evs)
+        for k in n.kids:
+            if k.toks[0] == "dialog":
+                text_of(k, k.toks[1:], out)
+    for t in TRIGGERS:
+        if t in m["on"]:
+            act(m["on"][t])
+    drawing = [n for _, n in m["enter"] if any(k.toks[0] == "event" or k.toks[1:2] == ["phrase"] for k in n.kids)]
+    if len(drawing) > 1:
+        die(drawing[1], "more than one `on enter` that draws (their order is of pointers)")
+    for n in drawing:
+        act(n)
+    return out
+
 def task(m, convs):
     L = ["goto m.at"]
     # OFFER: a conversation, a dialog to accept or decline, or nothing.
@@ -308,8 +358,7 @@ def task(m, convs):
                   "        else     => return rt.declined(m)", "    }", "}"]
             asked = True
         elif k.toks[0] == "dialog":
-            L += ["rt.dialog(m, %s)" % s(m["pay"](text_of(k, k.toks[1:]))),
-                  "rt.options(m, &[\"(Accept.)\", \"(Decline.)\"])",
+            L += ["rt.offer(m, %s)" % s(m["pay"](text_of(k, k.toks[1:]))),
                   "do {", "    val c = await :choice", "    if c@0 == 2 {",
                   "        return rt.declined(m)", "    }", "}"]
             asked = True
@@ -360,12 +409,15 @@ def task(m, convs):
     return "task M_%s (m) {\n%s\n}\n" % (m["key"], "\n".join("    " + l for l in L))
 
 def info(m):
-    can = " && ".join(m["src"] + [cond(m["offer"])])
+    # Mission::CanOffer: the source, `to offer`, then `repeat` (1 by default).
+    can = " && ".join(m["src"] + [cond(m["offer"]),
+                                  "rt.get(:c_%s) < 1" % key(m["name"] + ": offered")])
     return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s,\n"
-            "        dest=%s, wps=&[%s], marks=&[%s],\n        can=\\(p) { %s },\n    ],\n"
+            "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
                "true" if m["minor"] else "false", m["dest"][0],
-               ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]), can))
+               ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
+               ", ".join(str(d) for d in draws(m)), can))
 
 def main():
     os.makedirs(OUT, exist_ok=True)

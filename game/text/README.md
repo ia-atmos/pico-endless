@@ -56,23 +56,42 @@ missions=[[id=:m_pact_recon_0, origin=:p_zug, marks=[],
            at=:active [:wps [:all [:d, :d, true, true], true]]]]
 ```
 
-The game only saves when landed, so `main.atm` itself resumes at one
-point, `:play [:landed]`.
+The game only saves when landed, so `main.atm` itself resumes at one of
+two points: on the planet, `:play [:landed]`, or in its spaceport,
+`:play [:landed [:port]]`.
 
 ## Commands of a script
 
-`seed N`, `land Planet`, `depart`, `jump System`, `spaceport`,
-`choose N`, `state` (prints the state), `save` (writes it to `$SAVE`),
-`reload` (saves, ends every task, and starts again from the file).
+`seed N`, `jump System`, `land Planet` (of the current system),
+`depart`, `spaceport`, `choose N` (an option of a conversation; for an
+offer in a dialog, 1 accepts and 2 declines), `cond Name` (prints a
+condition), `save` (writes the state to `$SAVE`), `reload` (saves, ends
+every task, and starts again from the file). A game starts landed on
+Zug, as `tst/missions/start.txt`, the saved game of the oracle.
 
-## What is checked, and what is not
+## As the official game
 
-`tst/run.sh` plays `tst/missions/*.script` twice, in one go and with a
-`reload` before each take-off and each visit to the spaceport, and the
-two outputs must be the same. The output is also compared, by its sum,
-with the last accepted one.
+The random numbers are the game's: mt19937_64, with the draws of
+`Random::Int` and `Random::Real` (`rt.atm`, in C), drawn where the game
+draws them for missions: the condition `random`, a new mission (the day
+of an event, a phrase), and the check of the authorities at a landing.
+`seed N` fixes the seed of the process, and each load seeds again with
+it, as the game does (`--rngseed`). With `ES_DRAWS=1` each draw is
+printed, as in the oracle.
 
-Not checked yet: the same output from the official game (#21). Known
-stand-ins: the random generator (#22); the order of `<waypoints>` in a
-text, which the game takes from a set of pointers; when a day passes
-(assumed: at each take-off and each jump).
+After each command the place where the player is runs frames, as
+`PlanetPanel::Step` and `SpaceportPanel::Step`, until a frame offers
+nothing: each frame asks the available missions again, and draws again.
+An offer waits for the player; the command that ends it goes on with the
+frames.
+
+## What is checked
+
+`tst/run.sh` plays `tst/missions/*.script`, and compares the transcript
+by its sum with the last accepted one. With the oracle built
+(`tools/official.sh patch` and `textgame`), it also plays each script in
+the official game's mission logic (`tools/bench/official/textgame`), and
+the two transcripts must be equal, but for the differences listed in
+`tst/missions/known.sed` (`doc/fidelity.md`). A script comes from its
+`.plan`, where `until TEXT: commands` repeats the commands until the
+oracle prints `TEXT`: where an offer comes depends on the seed.
