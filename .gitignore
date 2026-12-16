@@ -3,3 +3,4 @@ build/
 !doc/**/*.png
 /official/
 /game/text/gen/
+__pycache__/
