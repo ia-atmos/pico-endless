@@ -191,15 +191,14 @@ task Game (S) {
 }
 
 ;; Commands. The seed is of the process, as Random::SetFixedSeed: a load
-;; seeds the generator with it again (PlayerInfo::Clear).
-var fixed = nil
-var again = false
+;; seeds the generator with it again (PlayerInfo::Clear). With no `seed`,
+;; the game seeds with the time; here, with 0.
+var fixed = 0
+var next = fresh()
 loop {
-    set _G.S = if again => load() => fresh()
+    set _G.S = next
     val S = _G.S
-    if fixed {
-        rt.seed(fixed)
-    }
+    rt.seed(fixed)
     pin game = spawn Game(S)
     emit :settle
     val more = loop {
@@ -228,5 +227,5 @@ loop {
         }
     }
     until !more
-    set again = true
+    set next = load()
 }
