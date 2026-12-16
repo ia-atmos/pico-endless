@@ -1,8 +1,9 @@
 # Trace and times of the official game
 
 `official.patch` changes `source/Engine.cpp` of the official game at
-`v0.11.4` (apply with `tools/official.sh patch`). It does nothing
-unless the environment asks:
+`v0.11.4` (apply with `tools/official.sh patch`); it also holds the hooks
+of the text log, for the oracle of `game/text` (`textgame/README.md`).
+It does nothing unless the environment asks:
 
 - `ES_TRACE=file`: per step, a line `F step ships projectiles visuals
   flotsam`, then a line per ship in the player's system, in the order

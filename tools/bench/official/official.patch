@@ -1,3 +1,138 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b327543..c59d20a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -311,6 +311,13 @@ endif()
+ # Link with the library dependencies.
+ target_link_libraries(EndlessSky PRIVATE ExternalLibraries EndlessSkyLib $<TARGET_NAME_IF_EXISTS:SDL2::SDL2main>)
+ 
++# pico-endless: a driver of the game's logic with no screen, given at configure.
++if(ES_TEXTGAME)
++	add_executable(es-textgame ${ES_TEXTGAME})
++	target_include_directories(es-textgame PRIVATE source)
++	target_link_libraries(es-textgame PRIVATE ExternalLibraries EndlessSkyLib)
++endif()
++
+ # Copy the MinGW runtime DLLs if necessary.
+ if(MINGW AND WIN32)
+ 	foreach(FILE_PATH ${MINGW_RUNTIME})
+diff --git a/source/BookEntry.cpp b/source/BookEntry.cpp
+index a29678b..0b5d192 100644
+--- a/source/BookEntry.cpp
++++ b/source/BookEntry.cpp
+@@ -67,6 +67,17 @@ void BookEntry::Load(const DataNode &node, optional<int> startAt)
+ 
+ 
+ 
++string BookEntry::Text() const
++{
++	string out;
++	for(const Item &item : items)
++		if(holds_alternative<string>(item))
++			out += (out.empty() ? "" : "\n") + std::get<string>(item);
++	return out;
++}
++
++
++
+ void BookEntry::Add(const BookEntry &other)
+ {
+ 	items.insert(items.end(), other.items.begin(), other.items.end());
+diff --git a/source/BookEntry.h b/source/BookEntry.h
+index 65c4b9b..b58d3e5 100644
+--- a/source/BookEntry.h
++++ b/source/BookEntry.h
+@@ -42,6 +42,8 @@ public:
+ 	bool IsEmpty() const;
+ 	void Load(const DataNode &node, std::optional<int> startAt = std::nullopt);
+ 	void Add(const BookEntry &other);
++	// pico-endless: the texts of this entry, one per line.
++	std::string Text() const;
+ 
+ 	// When a GameAction is instantiated, substitutions are performed.
+ 	BookEntry Instantiate(const std::map<std::string, std::string> &subs) const;
+diff --git a/source/ConversationPanel.cpp b/source/ConversationPanel.cpp
+index b029b08..e04cc79 100644
+--- a/source/ConversationPanel.cpp
++++ b/source/ConversationPanel.cpp
+@@ -43,6 +43,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
+ #include "image/SpriteSet.h"
+ #include "shader/SpriteShader.h"
+ #include "UI.h"
++#include "TextLog.h"
+ 
+ #include <array>
+ #include <iterator>
+@@ -92,6 +93,8 @@ ConversationPanel::ConversationPanel(PlayerInfo &player, const Conversation &con
+ 	if(useTransactions)
+ 		player.StartTransaction();
+ 
++	TextLog::New(this);
++	TextLog::conversation = this;
+ 	// Begin at the start of the conversation.
+ 	Goto(0);
+ }
+@@ -460,6 +463,7 @@ void ConversationPanel::Goto(int index, int selectedChoice)
+ 			// Perform any necessary text replacement, and add the text to the display.
+ 			string altered = Format::ExpandConditions(Format::Replace(conversation.Text(node), subs), getter);
+ 			text.emplace_back(altered, conversation.Scene(node), text.empty());
++			TextLog::Line(altered);
+ 		}
+ 		else
+ 		{
+@@ -476,6 +480,7 @@ void ConversationPanel::Goto(int index, int selectedChoice)
+ 		{
+ 			string altered = Format::ExpandConditions(Format::Replace(conversation.Text(node, i), subs), getter);
+ 			choices.emplace_back(Paragraph(altered), i);
++			TextLog::Line("  " + to_string(choices.size()) + ")" + altered);
+ 		}
+ 	// This is a safeguard in case of logic errors, to ensure we don't set the player name.
+ 	if(choices.empty() && conversation.Choices(node) != 0)
+@@ -483,6 +488,7 @@ void ConversationPanel::Goto(int index, int selectedChoice)
+ 		node = Endpoint::DECLINE;
+ 	}
+ 	this->choice = 0;
++	TextLog::conversationEnded = (node < 0);
+ }
+ 
+ 
+diff --git a/source/DialogPanel.cpp b/source/DialogPanel.cpp
+index 74d4fa2..2b3dfba 100644
+--- a/source/DialogPanel.cpp
++++ b/source/DialogPanel.cpp
+@@ -21,6 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
+ #include "Command.h"
+ #include "text/DisplayText.h"
+ #include "Endpoint.h"
++#include "TextLog.h"
+ #include "shader/FillShader.h"
+ #include "text/Font.h"
+ #include "text/FontSet.h"
+@@ -137,7 +138,10 @@ DialogPanel *DialogPanel::Info(std::string message, Truncate truncate, bool allo
+ 	init.canCancel = false;
+ 	init.truncate = truncate;
+ 	init.allowsFastForward = allowsFastForward;
+-	return new DialogPanel(init);
++	TextLog::Line("[dialog] " + init.message);
++	DialogPanel *panel = new DialogPanel(init);
++	TextLog::New(panel);
++	return panel;
+ }
+ 
+ 
+@@ -168,7 +172,11 @@ DialogPanel *DialogPanel::MissionOfferDialog(std::string message, PlayerInfo &pl
+ 	init.isMission = true;
+ 	init.truncate = truncate;
+ 	init.allowsFastForward = allowsFastForward;
+-	return new DialogPanel(init);
++	TextLog::Line("[offer] " + init.message);
++	DialogPanel *panel = new DialogPanel(init);
++	TextLog::New(panel);
++	TextLog::offerDialog = panel;
++	return panel;
+ }
+ 
+ 
 diff --git a/source/Engine.cpp b/source/Engine.cpp
 index 060de98..55bfd40 100644
 --- a/source/Engine.cpp
@@ -154,3 +289,212 @@ index 060de98..55bfd40 100644
  
  	// Damage ships from any active weather events.
  	for(Weather &weather : activeWeather)
+diff --git a/source/GameAction.cpp b/source/GameAction.cpp
+index 07fa8c1..ac7f640 100644
+--- a/source/GameAction.cpp
++++ b/source/GameAction.cpp
+@@ -15,6 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
+ 
+ #include "GameAction.h"
+ 
++#include "TextLog.h"
++
+ #include "audio/Audio.h"
+ #include "DataNode.h"
+ #include "DataWriter.h"
+@@ -411,10 +413,16 @@ const vector<ShipManager> &GameAction::Ships() const noexcept
+ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
+ {
+ 	if(!logEntries.IsEmpty())
++	{
+ 		player.AddLogEntry(logEntries);
++		TextLog::Line("[log] " + logEntries.Text());
++	}
+ 	for(const auto &[category, nextMap] : specialLogEntries)
+ 		for(const auto &[heading, specialLogEntry] : nextMap)
++		{
+ 			player.AddSpecialLog(category, heading, specialLogEntry);
++			TextLog::Line("[log] " + category + " / " + heading + ": " + specialLogEntry.Text());
++		}
+ 	for(auto &&it : specialLogClear)
+ 	{
+ 		if(it.second.empty())
+@@ -460,6 +468,7 @@ void GameAction::Do(PlayerInfo &player, UI *ui, const Mission *caller) const
+ 			player.Accounts().AddCredits(payment);
+ 		else if(account > 0)
+ 			player.Accounts().AddCredits(-account);
++		TextLog::Line("[credits] " + to_string(player.Accounts().Credits()));
+ 		// If a MissionAction has a negative payment that can't be met
+ 		// then this action won't offer, so MissionAction payment behavior
+ 		// is unchanged.
+diff --git a/source/Mission.cpp b/source/Mission.cpp
+index 48526d1..11074da 100644
+--- a/source/Mission.cpp
++++ b/source/Mission.cpp
+@@ -15,6 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
+ 
+ #include "Mission.h"
+ 
++#include "TextLog.h"
++
+ #include "Conversation.h"
+ #include "DataNode.h"
+ #include "DataWriter.h"
+@@ -1323,6 +1325,7 @@ bool Mission::Do(Trigger trigger, PlayerInfo &player, UI *ui, const shared_ptr<S
+ 		UpdateNPCs(player);
+ 		DistanceMap here(player);
+ 		player.CacheMissionInformation(*this, here);
++		TextLog::Line("[accepted] " + displayName);
+ 	}
+ 	else if(trigger == DECLINE)
+ 	{
+@@ -1333,6 +1336,7 @@ bool Mission::Do(Trigger trigger, PlayerInfo &player, UI *ui, const shared_ptr<S
+ 	{
+ 		--player.Conditions()[trueName + ": active"];
+ 		++player.Conditions()[trueName + ": done"];
++		TextLog::Line("[completed] " + displayName);
+ 	}
+ 
+ 	// "Jobs" should never show dialogs when offered, nor should they call the
+diff --git a/source/Random.cpp b/source/Random.cpp
+index f5aba1d..2356194 100644
+--- a/source/Random.cpp
++++ b/source/Random.cpp
+@@ -15,6 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
+ 
+ #include "Random.h"
+ 
++#include "TextLog.h"
++
+ #include <random>
+ 
+ #ifndef __linux__
+@@ -69,7 +71,9 @@ uint32_t Random::Int()
+ #ifndef __linux__
+ 	lock_guard<mutex> lock(workaroundMutex);
+ #endif
+-	return uniform(gen);
++	const uint32_t x = uniform(gen);
++	TextLog::Draw("int", x);
++	return x;
+ }
+ 
+ 
+@@ -80,7 +84,9 @@ uint32_t Random::Int(uint32_t upper_bound)
+ 	lock_guard<mutex> lock(workaroundMutex);
+ #endif
+ 	const uint32_t x = uniform(gen);
+-	return (static_cast<uint64_t>(x) * static_cast<uint64_t>(upper_bound)) >> 32;
++	const uint32_t r = (static_cast<uint64_t>(x) * static_cast<uint64_t>(upper_bound)) >> 32;
++	TextLog::Draw(("int " + std::to_string(upper_bound)).c_str(), r);
++	return r;
+ }
+ 
+ 
+@@ -90,7 +96,9 @@ double Random::Real()
+ #ifndef __linux__
+ 	lock_guard<mutex> lock(workaroundMutex);
+ #endif
+-	return real(gen);
++	const double r = real(gen);
++	TextLog::Draw("real", r);
++	return r;
+ }
+ 
+ 
+@@ -103,7 +111,9 @@ uint32_t Random::Polya(uint32_t k, double p)
+ #ifndef __linux__
+ 	lock_guard<mutex> lock(workaroundMutex);
+ #endif
+-	return polya(gen);
++	const uint32_t r = polya(gen);
++	TextLog::Draw("polya", r);
++	return r;
+ }
+ 
+ 
+@@ -115,7 +125,9 @@ uint32_t Random::Binomial(uint32_t t, double p)
+ #ifndef __linux__
+ 	lock_guard<mutex> lock(workaroundMutex);
+ #endif
+-	return binomial(gen);
++	const uint32_t r = binomial(gen);
++	TextLog::Draw("binomial", r);
++	return r;
+ }
+ 
+ 
+@@ -126,5 +138,7 @@ double Random::Normal(double mean, double sigma)
+ #ifndef __linux__
+ 	lock_guard<mutex> lock(workaroundMutex);
+ #endif
+-	return sigma * normal(gen) + mean;
++	const double r = sigma * normal(gen) + mean;
++	TextLog::Draw("normal", r);
++	return r;
+ }
+diff --git a/source/TextLog.h b/source/TextLog.h
+new file mode 100644
+index 0000000..00e3803
+--- /dev/null
++++ b/source/TextLog.h
+@@ -0,0 +1,59 @@
++/* TextLog.h
++pico-endless: a log of what the player reads, off unless ES_TEXT is set
++(a file, or "-" for the standard output). Not part of Endless Sky.
++*/
++
++#pragma once
++
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++
++namespace TextLog {
++	inline FILE *Out()
++	{
++		static FILE *out = [] {
++			const char *path = getenv("ES_TEXT");
++			if(!path)
++				return static_cast<FILE *>(nullptr);
++			return std::string(path) == "-" ? stdout : fopen(path, "w");
++		}();
++		return out;
++	}
++	inline void Line(std::string text)
++	{
++		// A text of the data ends with a line break: it is one line here.
++		while(!text.empty() && text.back() == '\n')
++			text.pop_back();
++		if(FILE *out = Out())
++		{
++			fprintf(out, "%s\n", text.c_str());
++			fflush(out);
++		}
++	}
++	// Each number drawn, with ES_DRAWS set: which function, and the result.
++	inline bool Draws()
++	{
++		static const bool on = getenv("ES_DRAWS");
++		return on;
++	}
++	inline void Draw(const char *what, double value)
++	{
++		if(Draws())
++			Line(std::string("[draw] ") + what + " " + std::to_string(value));
++	}
++
++	// What a driver needs to know of the panels: the dialog that offers a
++	// mission, and whether the last conversation has reached its end.
++	inline const void *offerDialog = nullptr;
++	inline const void *conversation = nullptr;
++	inline bool conversationEnded = false;
++	// A new panel may take the address of one that is gone: forget it.
++	inline void New(const void *panel)
++	{
++		if(offerDialog == panel)
++			offerDialog = nullptr;
++		if(conversation == panel)
++			conversation = nullptr;
++	}
++}
