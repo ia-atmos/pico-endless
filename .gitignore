@@ -1,0 +1,4 @@
+build/
+*.png
+!doc/**/*.png
+/official/
