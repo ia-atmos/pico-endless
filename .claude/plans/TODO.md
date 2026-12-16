@@ -5,7 +5,6 @@ Items are numbered `#N` and keep their number.
 
 ## Waiting for the author
 
-- #1 Target: the tag `v0.11.4` (recommended), not master.
 - #2 Slice: the first version is one system, in flight.
 - #3 Tasks and threads: the cut, and where a thread's result joins the
   step.
@@ -30,6 +29,7 @@ Items are numbered `#N` and keep their number.
 
 ## Done
 
+- #1 Target: the tag `v0.11.4` (author, 2026-12-16).
 - #8 The official integration tests pass with no screen: 45 of 45 one
   at a time; 3 fail at random when run 3 at a time.
 - #9 The official game prints a trace and its times
