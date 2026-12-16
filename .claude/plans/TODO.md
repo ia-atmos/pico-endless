@@ -18,6 +18,11 @@ Items are numbered `#N` and keep their number.
 
 ## Open
 
+- #17 The pico request (#12) waits for the author's go to be sent to
+  env-pico; `atmos` gets only milestones.
+- #18 Loading: a thread may run the program's own C (not pico), so a
+  mask can be computed in a thread from pixels moved in; the default
+  stays masks computed offline by the converter (#4).
 - #15 Trace of events (ship destroyed, disabled, jump, land) and of
   projectiles, when the port has them to compare.
 - #16 The same measures in a battle (the busy system is traffic with
