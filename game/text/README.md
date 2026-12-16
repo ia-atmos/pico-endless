@@ -22,25 +22,24 @@ atmos game/text/main.atm < script       # after a conversion
 task M_x (m) {
     goto m.at                   ;; nil: a new mission
     <offer: a conversation or a dialog; declined or deferred, it ends>
-    set m.at = :active [...]
+    rt.accepted(m)
     <on accept>
     ::active::
     par :any {
         ::wps::                 ;; while systems are left to visit,
         par :any {              ;; a landing at the destination is a visit
             ::all::
-            par :all { await :enter &[A] ; set m.at@0@0@0 = :d ; ::d:: }
-                with { await :enter &[B] ; set m.at@0@0@1 = :d ; ::d:: }
+            par :all { await :enter &[A] ; ::d:: }
+                with { await :enter &[B] ; ::d:: }
         } with {
             loop { await :land &[dest] ; <on visit> }
         }
-        set m.at@0 = :ret
         ::ret::                 ;; then it completes the mission
         loop { await :land &[dest] ; until <to complete> ; <on visit> }
         <on complete>
     } with {
         ::ent::                 ;; each `on enter` happens once
-        par { await :enter &[C] ; <...> ; set m.at@1@0 = :d ; ::d:: }
+        par { await :enter &[C] ; <...> ; ::d:: }
             with { await :never }
     }
 }
@@ -49,15 +48,18 @@ task M_x (m) {
 What the official game keeps in fields (`waypoints`, `visitedWaypoints`,
 `didEnter`, the list that holds the mission) is here the position in the
 task. A saved game is the table `S` of `main.atm`, written by
-`data.dump`; each mission in it has its path:
+`data.dump`; at each save, each mission takes the path of its task,
+`data.path(t)`, which is where the task is from the last label that each
+of its trails passed:
 
 ```
 missions=[[id=:m_pact_recon_0, origin=:p_zug, marks=[],
            at=:active [:wps [:all [:d, :d, true, true], true]]]]
 ```
 
-The game only saves when landed, so `main.atm` itself resumes at one of
-two points: on the planet, `:play [:landed]`, or in its spaceport,
+The game only saves when landed, so `main.atm` itself, saved the same way,
+resumes at one of two points: on the planet, `:play [:landed [true]]`,
+or in its spaceport,
 `:play [:landed [:port]]`.
 
 ## Commands of a script

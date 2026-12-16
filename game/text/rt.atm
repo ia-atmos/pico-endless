@@ -248,7 +248,13 @@ func accepted (m) {
 func declined (m) {
     add(counter(m, "offered"), 1)
     add(counter(m, "declined"), 1)
+    forget(m)
     :decline
+}
+;; Deferred: offered again later (MissionCallback).
+func deferred (m) {
+    forget(m)
+    :defer
 }
 func completed (m) {
     add(counter(m, "active"), -1)
@@ -262,5 +268,5 @@ func completed (m) {
     seed=seed, int=int, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, unmark=unmark, forget=forget,
-    accepted=accepted, declined=declined, completed=completed,
+    accepted=accepted, declined=declined, deferred=deferred, completed=completed,
 ]

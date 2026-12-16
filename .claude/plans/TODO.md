@@ -32,8 +32,8 @@ M0 to M6; the documents of `doc/`.
   it has them, in the same order.
 - #24 A command the game does not expect (a `depart` with a
   conversation open) is dropped in silence: make it an error.
-- #25 G1 to G3 of `doc/compiler.md` were sent to `atmos-goto`
-  (2026-12-16); no answer yet.
+- #25 G3 of `doc/compiler.md` (await a task at a label) is with the
+  author; G1 and G2 are done (`data.path`, lang 37b2f68).
 
 ## Done
 

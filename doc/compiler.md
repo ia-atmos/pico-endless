@@ -60,7 +60,8 @@ par :any {
 A converter writes the indexes without error. By hand, a new branch
 before this one changes them all, and a wrong index is a jump to another
 place, with no error. A way to ask "the path of here" would remove both
-the indexes and the `set`s. Status: sent to `atmos-goto` (2026-12-16).
+the indexes and the `set`s. Status: done, `data.path(t)` (lang 37b2f68);
+the port reads the paths at each save, and writes no `set` of a path.
 
 ### G2. The path must be set before anything that others react to
 
@@ -72,15 +73,15 @@ set m.at = :active [...]        ;; too late: who awaited :accepted saw nil
 An `emit` runs to its end before the next statement, so who awakes reads
 the old path. It was a defect here (the mission was dropped as not
 accepted). The rule that follows: the `set` of the path comes first.
-Status: sent to `atmos-goto` (2026-12-16).
+Status: gone with G1 (lang 37b2f68): the path is read at the save.
 
 ### G3. Who offers a mission cannot await "the offer ended"
 
 The mission is one task, from the offer to the end, so the task that
 offers them one at a time must wait for the offer alone, not for the
-task. Today: `if m.at == nil { await <t || :accepted> }`, which reads
-data to know where another task is. A task that could be awaited at a
-label (`await t :active`) would say it. Status: sent to `atmos-goto` (2026-12-16).
+task. Today: `if data.path(t) == nil { await <t || :accepted> }`, and a
+declined mission forgets itself. A task that could be awaited at a
+label (`await t :active`) would say it. Status: with the author.
 
 ### Small ones
 

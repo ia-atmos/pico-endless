@@ -30,7 +30,11 @@ func fresh () {
     ]
 }
 
-func save (S) {
+;; A save takes where each task is (data.path): the game, and each
+;; mission (Game, on :save).
+func save (S, game) {
+    set S.at = data.path(game)
+    emit :save
     pin f = io.open(FILE, "w")
     io.write(f, data.dump(S))
 }
@@ -51,6 +55,18 @@ func first (xs, f) {
 
 task Game (S) {
     pin missions = tasks()
+
+    ;; Each mission and its task. A save (:save) takes where each task is
+    ;; (data.path), into the mission.
+    pin live = []
+    spawn {
+        loop {
+            await :save
+            loop _, x in live {
+                set x.m.at = data.path(x.t)
+            }
+        }
+    }
 
     ;; A new day: the events that are due happen (PlayerInfo::AdvanceDate).
     val func day () {
@@ -112,17 +128,16 @@ task Game (S) {
         k
     }
 
-    ;; An offer: the mission asks, and is kept if accepted.
+    ;; An offer: the mission asks, unless it is accepted at once (its task
+    ;; has passed a label); declined, it forgets itself (rt.declined).
     val task Offer (k) {
         val id = vector.remove(S.avail, k)
         val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, marks=data.copy((Ms@id).marks)])
         val T = (Ms@id).task
-        val t = spawn @missions T(m)
-        if m.at == nil {
-            await <t || :accepted>
-        }
-        if m.at == nil {
-            rt.forget(m)
+        val x = vector.insert(live, [m=m])
+        set x.t = spawn @missions T(m)
+        if data.path(x.t) == nil {
+            await <x.t || :accepted>
         }
     }
 
@@ -143,7 +158,8 @@ task Game (S) {
     ;; The missions of a loaded game: each resumes at its own path.
     loop _, m in S.missions {
         val T = (Ms@(m.id)).task
-        spawn @missions T(m)
+        val x = vector.insert(live, [m=m])
+        set x.t = spawn @missions T(m)
     }
 
     goto S.at
@@ -173,17 +189,14 @@ task Game (S) {
 
         ;; LANDED: the only place where a game is saved. The planet, then
         ;; maybe its spaceport, until the take-off.
-        set S.at = :play [:landed]
         ::landed::
         watching :cmd.depart {
             watching :cmd.spaceport {
                 await Place(:landing)
             }
-            set S.at = :play [:landed [:port]]
             ::port::
             await Place(:spaceport)
         }
-        set S.at = nil
         vector.clear(S.avail)
         day()
         print("== departed")
@@ -208,8 +221,8 @@ loop {
         val cmd = if sp => line@(0, sp) => line
         val arg = if sp => line@(sp+1, #line) => ""
         match cmd {
-            ("save")   => save(S)
-            ("reload") => { save(S) ; break true }
+            ("save")   => save(S, game)
+            ("reload") => { save(S, game) ; break true }
             else => {
                 print("> " ++ line)
                 match cmd {

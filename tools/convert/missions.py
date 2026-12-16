@@ -5,7 +5,8 @@
 
 A mission becomes one task: its life is the sequence of the task, and the
 point where a saved game resumes it is a path for `goto`, kept in its
-record (`m.at`). A conversation becomes a task too, its labels as labels.
+record (`m.at`) when the game is saved: `data.path` of the task. A
+conversation becomes a task too, its labels as labels.
 What the converter does not know is an error, never skipped in silence;
 what it drops on purpose is listed in the output.
 """
@@ -354,7 +355,7 @@ def task(m, convs):
             L += ["do {", "    val end = await %s(m)" % conversation(m, k, convs),
                   "    match end {",
                   "        :accept  => nil",
-                  "        :defer   => return :defer",
+                  "        :defer   => return rt.deferred(m)",
                   "        else     => return rt.declined(m)", "    }", "}"]
             asked = True
         elif k.toks[0] == "dialog":
@@ -372,9 +373,7 @@ def task(m, convs):
     dest = m["dest"][0]
     visit = action(m, m["on"]["visit"], convs) if "visit" in m["on"] else []
     n = len(m["wps"])
-    obj = ":wps [:all [%s], true]" % ", ".join(["true"] * n) if n else ":ret"
-    ent = ", :ent [%s]" % ", ".join(["true"] * (len(m["enter"]) + 1)) if m["enter"] else ""
-    L += ["set m.at = :active [%s%s]" % (obj, ent), "rt.accepted(m)"]
+    L += ["rt.accepted(m)"]
     if "accept" in m["on"]:
         L += action(m, m["on"]["accept"], convs)
     L += ["::active::", "par :any {"]
@@ -383,13 +382,12 @@ def task(m, convs):
         B += ["::wps::", "par :any {", "    ::all::", "    par :all {"]
         for i, (sy, _) in enumerate(m["wps"]):
             B += ["        await :enter &[%s]" % sy,
-                  "        set m.at@0@0@%d = :d" % i,
                   "        ::d::",
                   "    } with {"]
         B[-1] = "    }"
         B += ["} with {", "    loop {", "        await :land &[%s]" % dest]
         B += ["        " + l for l in visit]
-        B += ["    }", "}", "set m.at@0 = :ret"]
+        B += ["    }", "}"]
     B += ["::ret::", "loop {", "    await :land &[%s]" % dest, "    until %s" % cond(m["complete"])]
     B += ["    " + l for l in visit]
     B += ["}", "rt.completed(m)"]
@@ -403,7 +401,7 @@ def task(m, convs):
         for i, (sy, node) in enumerate(m["enter"]):
             L += ["        await :enter &[%s]" % sy]
             L += ["        " + l for l in action(m, node, convs)]
-            L += ["        set m.at@1@%d = :d" % i, "        ::d::", "    } with {"]
+            L += ["        ::d::", "    } with {"]
         L += ["        await :never", "    }"]
     L.append("}")
     return "task M_%s (m) {\n%s\n}\n" % (m["key"], "\n".join("    " + l for l in L))
