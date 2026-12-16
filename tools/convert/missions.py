@@ -223,7 +223,9 @@ def conversation(m, node, convs):
             cases = [(i, one(o.kids, o)) for i, o in enumerate(n.kids, 1)]
             cases = ["    %d => %s" % (i, j) for i, j in cases if j]
             if cases:
-                L += ["match (await :choice)@0 {"] + cases + ["}"]
+                # In a block: a `goto` may not skip a declaration.
+                L += ["do {", "    val c = await :choice", "    match c@0 {"]
+                L += ["    " + c for c in cases] + ["    }", "}"]
             else:
                 L.append("await :choice")
         elif t[0] == "branch" and len(t) in (2, 3):
@@ -299,15 +301,17 @@ def task(m, convs):
     asked = False
     for k in (off.kids if off else []):
         if k.toks[0] == "conversation" and len(k.toks) == 1:
-            L += ["match await %s(m) {" % conversation(m, k, convs),
-                  "    :accept  => nil",
-                  "    :defer   => return :defer",
-                  "    else     => return rt.declined(m)", "}"]
+            L += ["do {", "    val end = await %s(m)" % conversation(m, k, convs),
+                  "    match end {",
+                  "        :accept  => nil",
+                  "        :defer   => return :defer",
+                  "        else     => return rt.declined(m)", "    }", "}"]
             asked = True
         elif k.toks[0] == "dialog":
             L += ["rt.dialog(m, %s)" % s(m["pay"](text_of(k, k.toks[1:]))),
                   "rt.options(m, &[\"(Accept.)\", \"(Decline.)\"])",
-                  "if (await :choice)@0 == 2 {", "    return rt.declined(m)", "}"]
+                  "do {", "    val c = await :choice", "    if c@0 == 2 {",
+                  "        return rt.declined(m)", "    }", "}"]
             asked = True
         elif k.toks[0] == "conversation":
             die(k, "a named conversation")

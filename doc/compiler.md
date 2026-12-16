@@ -60,7 +60,7 @@ par :any {
 A converter writes the indexes without error. By hand, a new branch
 before this one changes them all, and a wrong index is a jump to another
 place, with no error. A way to ask "the path of here" would remove both
-the indexes and the `set`s. Status: to report to the author.
+the indexes and the `set`s. Status: sent to `atmos-goto` (2026-12-16).
 
 ### G2. The path must be set before anything that others react to
 
@@ -72,7 +72,7 @@ set m.at = :active [...]        ;; too late: who awaited :accepted saw nil
 An `emit` runs to its end before the next statement, so who awakes reads
 the old path. It was a defect here (the mission was dropped as not
 accepted). The rule that follows: the `set` of the path comes first.
-Status: an idiom, to report.
+Status: sent to `atmos-goto` (2026-12-16).
 
 ### G3. Who offers a mission cannot await "the offer ended"
 
@@ -80,7 +80,7 @@ The mission is one task, from the offer to the end, so the task that
 offers them one at a time must wait for the offer alone, not for the
 task. Today: `if m.at == nil { await <t || :accepted> }`, which reads
 data to know where another task is. A task that could be awaited at a
-label (`await t :active`) would say it. Status: to report to the author.
+label (`await t :active`) would say it. Status: sent to `atmos-goto` (2026-12-16).
 
 ### Small ones
 
@@ -92,3 +92,21 @@ label (`await t :active`) would say it. Status: to report to the author.
   declaration`): a search became a function.
 - A table kept in `_G` cannot be pinned (`invalid escape : table pinned`):
   the state of the game is `set _G.S = ...`, with no `pin`.
+
+### G4. An `await` as a statement needs a block where a `goto` passes
+
+The author's rule (2026-12-16): an `await` is never in the middle of an
+expression. So `if (await :choice)@0 == 2 {...}` became a `val`, and a
+`goto` may not skip a `val`: each one goes in a `do { }`.
+
+```
+do {
+    val c = await :choice
+    if c@0 == 2 {
+        return rt.declined(m)
+    }
+}
+```
+
+Status: the rule was sent to `atmos` for `IDIOMS.md`; the `do { }` is a
+cost of `goto`, to tell the author.

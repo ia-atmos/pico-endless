@@ -31,22 +31,8 @@ M0 to M6; the documents of `doc/`.
   `passengers` and `cargo`, jobs. It refuses what it does not know.
 - #24 A command the game does not expect (a `depart` with a
   conversation open) is dropped in silence: make it an error.
-- #25 To report to the author, from the first use of `goto`
-  (`doc/compiler.md`, G1 to G3).
-- #19 From PORTS.md, not done: `tools/compare.sh` (first step that
-  differs), `doc/state.md`, `doc/fidelity.md`, `doc/bench.md`,
-  `doc/loc.md`, the pins of lang and env-pico.
-- #20 M0 (the oracle) is done but for trace events (#15); M1 waits
-  for #2 and #4.
-- #17 The pico request (#12) waits for the author's go to be sent to
-  env-pico; `atmos` gets only milestones.
-- #18 Loading: a thread may run the program's own C (not pico), so a
-  mask can be computed in a thread from pixels moved in; the default
-  stays masks computed offline by the converter (#4).
-- #15 Trace of events (ship destroyed, disabled, jump, land) and of
-  projectiles, when the port has them to compare.
-- #16 The same measures in a battle (the busy system is traffic with
-  some pirates: 43 ships at most).
+- #25 G1 to G3 of `doc/compiler.md` were sent to `atmos-goto`
+  (2026-12-16); no answer yet.
 
 ## Done
 
