@@ -2,6 +2,9 @@
 
 The plan is `.claude/plans/261216-pico-endless.md` of `ia-atmos/lang`.
 Items are numbered `#N` and keep their number.
+Above it sits the general plan for ports, `.claude/plans/PORTS.md` of
+`ia-atmos/lang` (534d7e34): state variables must go; the milestones
+M0 to M6; the documents of `doc/`.
 
 ## Waiting for the author
 
@@ -17,6 +20,11 @@ Items are numbered `#N` and keep their number.
 
 ## Open
 
+- #19 From PORTS.md, not done: `tools/compare.sh` (first step that
+  differs), `doc/state.md`, `doc/fidelity.md`, `doc/bench.md`,
+  `doc/loc.md`, the pins of lang and env-pico.
+- #20 M0 (the oracle) is done but for trace events (#15); M1 waits
+  for #2 and #4.
 - #17 The pico request (#12) waits for the author's go to be sent to
   env-pico; `atmos` gets only milestones.
 - #18 Loading: a thread may run the program's own C (not pico), so a
