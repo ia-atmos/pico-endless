@@ -1,0 +1,74 @@
+# Scenarios for the trace and the measures of pico-endless.
+# Written in the test language of Endless Sky; holds no game data but
+# the pilot's ship, which a save has to spell out.
+
+test-data "busy system save"
+	category "savegame"
+	contents
+		pilot Tracy Tracer
+		date 16 11 3013
+		system Aldhibain
+		planet Glaze
+		clearance
+		ship Sparrow
+			name "Trace One"
+			sprite "ship/sparrow"
+			attributes
+				category Interceptor
+				cost 225000
+				shields 1400
+				hull 300
+				"required crew" 1
+				bunks 3
+				mass 60
+				drag .95
+				"heat dissipation" .77
+				"fuel capacity" 300
+				"cargo space" 15
+				"outfit space" 130
+				"weapon capacity" 25
+				"engine capacity" 40
+			outfits
+				"Beam Laser" 2
+				"nGVF-BB Fuel Cell"
+				"LP036a Battery Pack"
+				"D14-RN Shield Generator"
+				"Chipmunk Plasma Thruster"
+				"Chipmunk Plasma Steering"
+				Hyperdrive
+			crew 1
+			fuel 300
+			shields 1400
+			hull 300
+			position 0 0
+			engine -5 35 1
+			engine 5 35 1
+			gun -7 -10 "Beam Laser"
+			gun 7 -10 "Beam Laser"
+			leak flame 60 80
+			explode "tiny explosion" 15
+			explode "small explosion" 5
+			system Aldhibain
+			planet Glaze
+		account
+			credits 100000
+			score 400
+			history
+		visited Aldhibain
+		"visited planet" Glaze
+
+test "Busy System"
+	status active
+	description "Takes off in a system with much traffic and lets it run for thirty minutes of game time (a test step is 30 frames)."
+	sequence
+		inject "busy system save"
+		call "Load First Savegame"
+		call "Depart"
+		apply
+			"test: steps to wait" = 3600
+		label floating
+		input
+		apply
+			"test: steps to wait" = "test: steps to wait" - 1
+		branch floating
+			"test: steps to wait" > 0

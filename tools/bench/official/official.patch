@@ -1,0 +1,156 @@
+diff --git a/source/Engine.cpp b/source/Engine.cpp
+index 060de98..55bfd40 100644
+--- a/source/Engine.cpp
++++ b/source/Engine.cpp
+@@ -76,6 +76,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
+ #include "text/WrappedText.h"
+ 
+ #include <algorithm>
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
+ #include <cmath>
+ #include <string>
+ 
+@@ -1629,8 +1632,40 @@ void Engine::EnterSystem()
+ 
+ 
+ 
++// pico-endless: trace and timing, off unless the environment asks.
++//   ES_TRACE=file  one line per step and per ship in the player's system
++//   ES_STATS=file  one line per step: counts and microseconds per phase
++namespace {
++	FILE *TraceFile(const char *name)
++	{
++		const char *path = getenv(name);
++		return path ? fopen(path, "w") : nullptr;
++	}
++	FILE *traceOut = TraceFile("ES_TRACE");
++	FILE *statsOut = TraceFile("ES_STATS");
++	enum {T_AI, T_SHIPS, T_ASTEROIDS, T_PROJECTILES, T_VISUALS, T_SPAWN, T_COLLISIONS, T_REST, T_DRAW, T_COUNT};
++	long long phaseUs[T_COUNT];
++	chrono::steady_clock::time_point phaseStart;
++	void Mark(int phase)
++	{
++		if(!statsOut)
++			return;
++		auto now = chrono::steady_clock::now();
++		phaseUs[phase] += chrono::duration_cast<chrono::nanoseconds>(now - phaseStart).count();
++		phaseStart = now;
++	}
++}
++
++
++
+ void Engine::CalculateStep()
+ {
++	if(statsOut)
++	{
++		fill(begin(phaseUs), end(phaseUs), 0);
++		phaseStart = chrono::steady_clock::now();
++	}
++
+ 	// If there is a pending zoom update then use it
+ 	// because the zoom will get updated in the main thread
+ 	// as soon as the calculation thread is finished.
+@@ -1658,7 +1693,26 @@ void Engine::CalculateStep()
+ 		HandleMouseClicks();
+ 	}
+ 	else
++	{
+ 		CalculateUnpaused(flagship, playerSystem);
++		Mark(T_REST);
++		// The system may have changed in the step.
++		const System *traceSystem = player.GetSystem();
++		if(traceOut)
++		{
++			fprintf(traceOut, "F %d %zu %zu %zu %zu\n", step, ships.size(), projectiles.size(),
++				visuals.size(), flotsam.size());
++			for(const shared_ptr<Ship> &it : ships)
++				if(it->GetSystem() == traceSystem)
++					fprintf(traceOut, "S \"%s\" \"%s\" %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n",
++						it->TrueModelName().c_str(), it->GivenName().c_str(),
++						it->Position().X(), it->Position().Y(), it->Velocity().X(), it->Velocity().Y(),
++						it->Facing().Degrees(), it->ShieldLevel(), it->HullLevel(), it->EnergyLevel(),
++						it->HeatLevel(), it->FuelLevel());
++		}
++		// The time to write the trace is not counted.
++		phaseStart = chrono::steady_clock::now();
++	}
+ 
+ 	// Draw the objects. Start by figuring out where the view should be centered:
+ 	Camera newCamera = camera;
+@@ -1748,6 +1802,19 @@ void Engine::CalculateStep()
+ 	// Draw the visuals.
+ 	for(const Visual &visual : visuals)
+ 		batchDraw[currentCalcBuffer].AddVisual(visual);
++
++	Mark(T_DRAW);
++	if(statsOut && !timePaused)
++	{
++		size_t here = 0;
++		for(const shared_ptr<Ship> &it : ships)
++			here += (it->GetSystem() == playerSystem);
++		fprintf(statsOut, "%d %zu %zu %zu %zu %zu", step, ships.size(), here, projectiles.size(),
++			visuals.size(), flotsam.size());
++		for(long long us : phaseUs)
++			fprintf(statsOut, " %lld", us / 1000);
++		fprintf(statsOut, "\n");
++	}
+ }
+ 
+ 
+@@ -1757,6 +1824,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
+ {
+ 	// Now, all the ships must decide what they are doing next.
+ 	ai.Step(activeCommands);
++	Mark(T_AI);
+ 
+ 	// Clear the active player's commands, because they are all processed at this point.
+ 	activeCommands.Clear();
+@@ -1841,6 +1909,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
+ 		EnterSystem();
+ 	}
+ 	PrunePointers(ships);
++	Mark(T_SHIPS);
+ 
+ 	// Move the asteroids. This must be done before collision detection. Minables
+ 	// may create visuals or flotsam.
+@@ -1851,11 +1920,13 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
+ 	for(const shared_ptr<Flotsam> &it : flotsam)
+ 		it->Move(newVisuals);
+ 	PrunePointers(flotsam);
++	Mark(T_ASTEROIDS);
+ 
+ 	// Move the projectiles.
+ 	for(Projectile &projectile : projectiles)
+ 		projectile.Move(newVisuals, newProjectiles);
+ 	Prune(projectiles);
++	Mark(T_PROJECTILES);
+ 
+ 	// Step the weather.
+ 	for(Weather &weather : activeWeather)
+@@ -1866,6 +1937,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
+ 	for(Visual &visual : visuals)
+ 		visual.Move();
+ 	Prune(visuals);
++	Mark(T_VISUALS);
+ 
+ 	// Perform various minor actions.
+ 	SpawnFleets();
+@@ -1888,6 +1960,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
+ 	if(grudgeTime)
+ 		--grudgeTime;
+ 
++	Mark(T_SPAWN);
+ 	// Populate the collision detection lookup sets.
+ 	FillCollisionSets();
+ 
+@@ -1904,6 +1977,7 @@ void Engine::CalculateUnpaused(const Ship *flagship, const System *playerSystem)
+ 	// Now that collision detection is done, clear the cache of ships with anti-
+ 	// missile systems ready to fire.
+ 	hasAntiMissile.clear();
++	Mark(T_COLLISIONS);
+ 
+ 	// Damage ships from any active weather events.
+ 	for(Weather &weather : activeWeather)
