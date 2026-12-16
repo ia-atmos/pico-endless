@@ -32,11 +32,11 @@ M0 to M6; the documents of `doc/`.
   it has them, in the same order.
 - #24 A command the game does not expect (a `depart` with a
   conversation open) is dropped in silence: make it an error.
-- #25 G3 of `doc/compiler.md` (await a task at a label) is with the
-  author; G1 and G2 are done (`data.path`, lang 37b2f68).
 
 ## Done
 
+- #25 G1 to G3 of `doc/compiler.md`: `data.path` (lang 37b2f68) and the
+  idiom of `:offered` (lang 5fbc6a9), both in the port.
 - #21 The text game against the official one: `es-textgame`
   (`tools/bench/official/textgame`) plays the same scripts; the port's
   transcripts are equal to it (254 lines in one go, 178 with 6 reloads),

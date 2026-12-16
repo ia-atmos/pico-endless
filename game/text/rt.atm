@@ -243,7 +243,6 @@ func accepted (m) {
     add(counter(m, "offered"), 1)
     add(counter(m, "active"), 1)
     print("[accepted] " ++ (_G.Ms@(m.id)).title)
-    emit @:global :accepted
 }
 func declined (m) {
     add(counter(m, "offered"), 1)

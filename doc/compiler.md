@@ -79,9 +79,12 @@ Status: gone with G1 (lang 37b2f68): the path is read at the save.
 
 The mission is one task, from the offer to the end, so the task that
 offers them one at a time must wait for the offer alone, not for the
-task. Today: `if data.path(t) == nil { await <t || :accepted> }`, and a
-declined mission forgets itself. A task that could be awaited at a
-label (`await t :active`) would say it. Status: with the author.
+task. A task that could be awaited at a label (`await t :active`) would
+say it. Status: answered with an idiom (lang 5fbc6a9, IDIOMS "A phase
+that ends inside a task is an event that the task emits"): the mission
+emits `:offered` when accepted, and the offerer awaits it or the end of
+the task, in a `par :any`, so that a mission accepted as it is spawned
+is not missed.
 
 ### Small ones
 

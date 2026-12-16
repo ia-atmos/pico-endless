@@ -128,16 +128,19 @@ task Game (S) {
         k
     }
 
-    ;; An offer: the mission asks, unless it is accepted at once (its task
-    ;; has passed a label); declined, it forgets itself (rt.declined).
+    ;; An offer: it ends when the mission says so (:offered, accepted), or
+    ;; when its task ends (declined: it forgets itself, rt.declined). A
+    ;; mission accepted with no question says so as it is spawned.
     val task Offer (k) {
         val id = vector.remove(S.avail, k)
         val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, marks=data.copy((Ms@id).marks)])
-        val T = (Ms@id).task
-        val x = vector.insert(live, [m=m])
-        set x.t = spawn @missions T(m)
-        if data.path(x.t) == nil {
-            await <x.t || :accepted>
+        par :any {
+            await :offered
+        } with {
+            val T = (Ms@id).task
+            val x = vector.insert(live, [m=m])
+            set x.t = spawn @missions T(m)
+            await x.t
         }
     }
 

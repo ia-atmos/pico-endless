@@ -376,6 +376,10 @@ def task(m, convs):
     L += ["rt.accepted(m)"]
     if "accept" in m["on"]:
         L += action(m, m["on"]["accept"], convs)
+    # The offer ended (accepted): an event of the mission, for who offered
+    # it (IDIOMS, "A phase that ends inside a task is an event"); @2 is
+    # the owner of the pool. Declined, the task ends.
+    L += ["emit @2 :offered"]
     L += ["::active::", "par :any {"]
     B = []
     if n:
