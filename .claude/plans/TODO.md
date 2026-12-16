@@ -18,7 +18,6 @@ Items are numbered `#N` and keep their number.
 
 ## Open
 
-- #12 Write the first pico request (see `doc/compiler.md`).
 - #15 Trace of events (ship destroyed, disabled, jump, land) and of
   projectiles, when the port has them to compare.
 - #16 The same measures in a battle (the busy system is traffic with
@@ -33,6 +32,8 @@ Items are numbered `#N` and keep their number.
 - #10 `--rngseed 1 --tq-threads 1` gives the same trace twice over
   108000 steps; 4 threads do not.
 - #11 A busy system measured (`tools/bench/official/README.md`).
+- #12 The first pico request sent: rotated draw in one call, additive
+  blend, a fixed step, space with no bounds (`doc/compiler.md`).
 - #13 The official game builds at `v0.11.4` on Ubuntu 24.04
   (`tools/official.sh`).
 - #14 500 rotated sprites over pico (`tools/bench/pico-sprites`).
