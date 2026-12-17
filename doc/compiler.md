@@ -80,11 +80,26 @@ Status: gone with G1 (lang 37b2f68): the path is read at the save.
 The mission is one task, from the offer to the end, so the task that
 offers them one at a time must wait for the offer alone, not for the
 task. A task that could be awaited at a label (`await t :active`) would
-say it. Status: answered with an idiom (lang 5fbc6a9, IDIOMS "A phase
-that ends inside a task is an event that the task emits"): the mission
-emits `:offered` when accepted, and the offerer awaits it or the end of
-the task, in a `par :any`, so that a mission accepted as it is spawned
-is not missed.
+say it. Status: with the language as it is, by the author's design
+(2026-12-17): the accepted mission sets a flag in its `pub` and emits
+`:offered [m]` to the owner of its pool (`@2`, since an `emit` with no
+target reaches only the task itself); the offerer checks the flag after
+the spawn (a mission accepted as it is spawned), or awaits the event of
+its own mission or the end of the task:
+
+```
+set x.t = spawn @missions T(m)
+if !x.t.pub {
+    await <x.t || :offered [m]>
+}
+```
+
+The event carries the mission, so two offers open at once do not wake
+each other. What remains: `@2` counts levels, and the `if` reads a flag.
+An `await t :label` latched by the runtime is under discussion
+(`atmos-handle`). The first form, an `:offered` with no mission in a
+`par :any` (5afe2da), followed an IDIOMS entry whose example the author
+had not seen.
 
 ### Small ones
 
