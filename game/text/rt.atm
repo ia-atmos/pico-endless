@@ -63,6 +63,9 @@ func sub (m, text) {
     val dst = W.planets@(m.dest)
     val sys = (W.systems@(dst.sys)).name
     var t = text
+    loop _, kv in m.subs {
+        set t = replace(t, kv@0, kv@1)
+    }
     set t = replace(t, "<first>", S.first)
     set t = replace(t, "<last>", S.last)
     set t = replace(t, "<ship>", S.ship)
@@ -177,9 +180,24 @@ func inst (I) {
 ;; The check of the authorities at a landing (PlayerInfo::Fine,
 ;; Politics::Fine): a scan, if they notice, of the outfits of the one ship.
 func fine (p) {
+    ;; No check where a mission has clearance (its destination).
+    loop _, m in _G.S.missions {
+        if (_G.Ms@(m.id)).clearance && m.dest == p.id {
+            return nil
+        }
+    }
     if p.fine && real() <= p.security {
         real()
     }
+}
+
+;; OUTFITS: the port has none yet. A mission that takes one cannot end
+;; (its `on complete` is not done); one that gives or takes stops the port.
+func outfits (name) {
+    0
+}
+func outfit (name, n) {
+    throw :error, "outfit \"" ++ name ++ "\": the port has no outfits yet"
 }
 
 func any (xs, tags) {
@@ -270,11 +288,15 @@ func change (E) {
     loop _, c in E.changes {
         match c@0 {
             :gov      => set (W.systems@(c@1)).gov = c@2
-            :security => set (W.planets@(c@1)).security = c@2
-            :served   => set (W.planets@(c@1)).fine = !(W.planets@(c@1)).attrs.a_uninhabited
+            :security => {
+                ;; A security of its own: checked even if not inhabited.
+                set (W.planets@(c@1)).security = c@2
+                set (W.planets@(c@1)).fine = true
+            }
+            :served   => set (W.planets@(c@1)).fine = (W.planets@(c@1)).fine || !(W.planets@(c@1)).attrs.a_uninhabited
             :port     => {
                 val p = W.planets@(c@1)
-                set p.fine = !p.attrs.a_uninhabited
+                set p.fine = p.fine || !p.attrs.a_uninhabited
                 set p.attrs.a_port = true
                 set p.attrs.a_spaceport = c@2 || nil
             }
@@ -312,7 +334,7 @@ func forget (m) {
 func accepted (m) {
     add(counter(m, "offered"), 1)
     add(counter(m, "active"), 1)
-    print("[accepted] " ++ (_G.Ms@(m.id)).title)
+    print("[accepted] " ++ sub(m, (_G.Ms@(m.id)).title))
 }
 func declined (m) {
     add(counter(m, "offered"), 1)
@@ -349,7 +371,7 @@ func completed (m) {
     add(counter(m, "active"), -1)
     add(counter(m, "done"), 1)
     forget(m)
-    print("[completed] " ++ (_G.Ms@(m.id)).title)
+    print("[completed] " ++ sub(m, (_G.Ms@(m.id)).title))
 }
 
 [
@@ -357,5 +379,5 @@ func completed (m) {
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,
-    accepted=accepted, declined=declined, failed=failed, space=space, deferred=deferred, completed=completed,
+    accepted=accepted, declined=declined, failed=failed, space=space, outfit=outfit, outfits=outfits, deferred=deferred, completed=completed,
 ]

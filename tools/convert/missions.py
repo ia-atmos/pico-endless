@@ -62,6 +62,7 @@ for n in everything:
                 pl["attrs"] += k.toks[1:]
             if k.toks[0] == "security":
                 pl["security"] = float(k.toks[1]) if len(k.toks) > 1 else 0.0
+                pl["custom"] = True
             # Planet::inhabited: a port, a required reputation, defense fleets.
             if k.toks[0] in ("spaceport", "port", "required reputation", "tribute"):
                 pl["served"] = True
@@ -112,7 +113,8 @@ def write_world():
             # each landing.
             if (p["gov"] or systems[p["sys"]]["gov"]) in enforcing:
                 raise SystemExit("planet %r: its government has zones of enforcement" % n)
-            fine = p["served"] and "uninhabited" not in p["attrs"]
+            # Inhabited, or with a security of its own (PlayerInfo::Fine).
+            fine = (p["served"] and "uninhabited" not in p["attrs"]) or p.get("custom", False)
             # The government of its own, or nil: the system's (Planet::GetGovernment).
             gov = ":g_" + key(p["gov"]) if p["gov"] else "nil"
             f.write("        p_%s = [name=%s, sys=:s_%s, gov=%s, attrs=[%s], fine=%s, security=%r],\n"
@@ -305,13 +307,16 @@ def text_of(n, toks, draws=None):
 def effects(m, nodes):
     """The effects of an action, in the order of GameAction::Do: logs, the
     payment, events, then conditions."""
-    log, pay, ev, cnd = [], [], [], []
+    log, special, pay, ev, cnd = [], {}, [], [], []
     for n in nodes:
         t = n.toks
         if t[0] == "log" and len(t) == 2:
             log.append("rt.log(m, %s)" % s(t[1]))
         elif t[0] == "log" and len(t) == 4:
-            log.append("rt.logx(m, %s, %s, %s)" % (s(t[1]), s(t[2]), s(t[3])))
+            # Special logs: a map of categories and headings (GameAction).
+            if (t[1], t[2]) in special:
+                die(n, "a second log of the same heading")
+            special[(t[1], t[2])] = "rt.logx(m, %s, %s, %s)" % (s(t[1]), s(t[2]), s(t[3]))
         elif t[0] == "payment" and len(t) == 2:
             pay.append("rt.pay(%s)" % t[1])
         elif t[0] == "event" and len(t) in (2, 3):
@@ -328,10 +333,13 @@ def effects(m, nodes):
             cnd.append("rt.%s(:c_%s, %s)" % (f, key(t[0]), v))
         elif len(t) == 2 and t[1] in ("++", "--"):
             cnd.append("rt.add(:c_%s, %s)" % (key(t[0]), "1" if t[1] == "++" else "-1"))
+        elif t[0] == "outfit" and len(t) == 3:
+            cnd.append("rt.outfit(%s, %s)" % (s(t[1]), t[2]))
         elif t[0] == "unmark" and len(t) == 2:
             cnd.append("rt.unmark(m, %s)" % system(n, t[1]))
         else:
             die(n, "unknown effect")
+    log += [special[k] for k in sorted(special, key=lambda k: (k[0].encode(), k[1].encode()))]
     return log + pay + ev + cnd
 
 def action(m, n, convs):
@@ -411,7 +419,7 @@ def mission(node):
     name = node.toks[1]
     m = dict(key=key(name), name=name, where=":spaceport", minor=False, src=[], dest=None,
              wps=[], marks=[], offer=[], complete=[], fail=[], on={}, enter=[], pay=lambda t: t,
-             passengers=0, cargo=0, blocked=None)
+             passengers=0, cargo=0, blocked=None, clearance=False, subs=[], outfits=[])
     for n in node.kids:
         t = n.toks
         if t == ["minor"]:
@@ -444,6 +452,16 @@ def mission(node):
             m["cargo"] = int(t[2])
         elif t[0] == "blocked" and len(t) == 2:
             m["blocked"] = t[1]
+        elif t[0] == "clearance" and len(t) <= 2 and not n.kids:
+            # Clearance at the destination: no check of the authorities
+            # there (PlayerInfo::Fine). Its message is of a hail, in flight.
+            m["clearance"] = True
+        elif t == ["substitutions"]:
+            # Mission::Instantiate: the last one whose conditions hold.
+            for k in n.kids:
+                if len(k.toks) != 2:
+                    die(k, "a substitution")
+                m["subs"].append((k.toks[0], k.toks[1], cond(k.kids)))
         elif t[0] == "on" and len(t) == 2 and t[1] in ("offer", "accept", "decline", "fail", "visit", "complete"):
             m["on"][t[1]] = n
         elif t[0] == "on" and len(t) == 3 and t[1] == "enter":
@@ -458,6 +476,12 @@ def mission(node):
     pays = [k for k in (done.kids if done else []) if k.toks[0] == "payment"]
     if pays:
         m["pay"] = lambda t: t.replace("<payment>", credits(int(pays[0].toks[1])))
+    # An outfit that `on complete` takes must be in the cargo or the fleet
+    # (GameAction::CanBeDone): the port has none, the mission does not end.
+    done = m["on"].get("complete")
+    for k in (done.kids if done else []):
+        if k.toks[0] == "outfit" and len(k.toks) == 3 and int(k.toks[2]) < 0:
+            m["outfits"].append((k.toks[1], -int(k.toks[2])))
     return m
 
 # The order of the actions in Mission::Instantiate: of the enum Trigger.
@@ -554,7 +578,10 @@ def task(m, convs):
         B += ["} with {", "    loop {", "        await :land &[%s]" % dest]
         B += ["        " + l for l in visit]
         B += ["    }", "}"]
-    B += ["::ret::", "loop {", "    await :land &[%s]" % dest, "    until %s" % cond(m["complete"])]
+    has = cond(m["complete"])
+    for o, k in m["outfits"]:
+        has += " && rt.outfits(%s) >= %d" % (s(o), k)
+    B += ["::ret::", "loop {", "    await :land &[%s]" % dest, "    until %s" % has]
     B += ["    " + l for l in visit]
     B += ["}", "rt.completed(m)"]
     if "complete" in m["on"]:
@@ -572,6 +599,14 @@ def task(m, convs):
     L.append("}")
     return "task M_%s (m) {\n%s\n}\n" % (m["key"], "\n".join("    " + l for l in L))
 
+def subs(m):
+    """The substitutions of a new mission: pairs of texts, the last that
+    holds first, so that it is the one replaced."""
+    out = ["val t = []"]
+    for k, v, c in m["subs"]:
+        out.append("if %s { vector.insert(t, 0, [%s, %s]) }" % (c, s(k), s(v)))
+    return " ; ".join(out + ["t"])
+
 def info(m):
     # Mission::CanOffer: the source, `to offer`, then `repeat` (1 by default).
     can = " && ".join(m["src"] + [cond(m["offer"])]
@@ -579,12 +614,14 @@ def info(m):
                       + ["rt.get(:c_%s) < 1" % key(m["name"] + ": offered")])
     return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s,\n"
             "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n"
-            "        passengers=%d, cargo=%d, blocked=%s,\n        can=\\(p) { %s },\n    ],\n"
+            "        passengers=%d, cargo=%d, blocked=%s, clearance=%s,\n"
+            "        subs=\\() { %s },\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
                "true" if m["minor"] else "false", m["dest"][0] if m["dest"] else "nil",
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
                ", ".join(str(d) for d in draws(m)), m["passengers"], m["cargo"],
-               s(m["blocked"]) if m["blocked"] else "nil", can))
+               s(m["blocked"]) if m["blocked"] else "nil", "true" if m["clearance"] else "false",
+               subs(m), can))
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -605,7 +642,7 @@ def main():
         f.write(";; Generated by tools/convert/missions.py from %s: do not edit.\n" % FILE)
         for d in dropped:
             f.write(";; dropped: %s\n" % d)
-        f.write("\nval rt = _G.rt\n\n")
+        f.write("\nimport vector\nval rt = _G.rt\n\n")
         f.write("\n".join(convs) + "\n" + "\n".join(tasks) + "\n[\n")
         f.write("    order = &[%s],\n" % ", ".join(":m_" + m["key"] for m in order))
         for m in ms:

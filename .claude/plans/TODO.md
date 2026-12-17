@@ -25,8 +25,13 @@ M0 to M6; the documents of `doc/`.
   with arithmetic, no destination, offer effects as the offer opens),
   FW Katya 1 and 1B (events that change the world, dated, from a saved
   game at 3 7 3014; `to fail`, `on decline`, passengers and cargo,
-  `flagship planet`). Next: the rest of the Katya chain (1C is
-  invisible and has NPCs; Alt 2, 2 to 7C are passengers).
+  `flagship planet`), and the Katya chain: 2 to 3 from that save, 4 to
+  7C from a save on Rand with `FW Katya 3: done` (3 needs a drone
+  disabled and boarded: flight and outfits). Converted, not reached by a
+  test: Alt 2 (needs `assisted free worlds`); left out: 1C (invisible,
+  NPCs). Next: FW Commitment, Rescue Katya 1 and 2 (`chosen sides`,
+  which fails the open Katya missions; the event "capture of
+  Kornephoros"), then the FW Recon and Escort missions (NPCs).
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
   the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,

@@ -1,0 +1,79 @@
+seed 1
+cond FW Katya 3: done
+depart
+land Rand
+spaceport
+choose 1
+choose 1
+cond FW Katya 4: active
+depart
+jump Rasalhague
+land Oblivion
+choose 1
+choose 1
+cond FW Katya 5: active
+depart
+jump Ascella
+jump Tais
+jump Delta Sagittarii
+jump Rastaban
+jump Girtab
+land Harmony
+choose 1
+choose 2
+choose 1
+cond FW Katya 5B: active
+depart
+jump Lesath
+jump Shaula
+land Greenrock
+cond FW Katya 5C: active
+reload
+cond FW Katya 5C: active
+depart
+jump Lesath
+jump Girtab
+land Harmony
+spaceport
+choose 1
+cond FW Katya 6: active
+depart
+jump Albaldah
+jump Albireo
+land Sinter
+cond FW Katya 6B: active
+depart
+jump Lurata
+jump Dabih
+jump Kaus Australis
+land Hopper
+cond FW Katya 6C: active
+depart
+jump Tais
+jump Delta Sagittarii
+jump Alpha Arae
+jump Kaus Borealis
+land New Iceland
+choose 1
+cond FW Katya 7: active
+depart
+jump Alnasl
+jump Wei
+jump Kornephoros
+land Deep
+choose 2
+choose 1
+cond FW Katya 7B: active
+depart
+land Clink
+choose 1
+cond FW Katya 7C: active
+reload
+depart
+jump Sabik
+jump Zubenelgenubi
+jump Zubeneschamali
+land Zug
+cond FW Katya 7C: done
+cond FW Katya 7B: done
+choose 1

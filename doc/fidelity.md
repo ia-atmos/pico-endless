@@ -35,6 +35,13 @@ Left out of the port, and not reached by the tests:
   of its outfits. A mission blocked for space, with a `blocked` message,
   stops the port: the message is not shown yet.
 - Derived conditions: only `flagship planet: <name>`.
+- No outfits: a mission whose `on complete` takes one (FW Katya 3, the
+  Surveillance Pod of a drone) never ends; one that gives or takes one
+  stops the port.
+- `clearance` spares the check of the authorities at the destination;
+  its message, of a hail in flight, is not shown.
+- `substitutions` are chosen when the offer opens; the game chooses them
+  when it creates the mission, at the landing, before the frames.
 
 The oracle asks the flagship at each frame, as `PlanetPanel::Step`
 does: it fills the cache that `flagship planet: <name>` reads.

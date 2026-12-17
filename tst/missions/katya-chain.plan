@@ -1,0 +1,114 @@
+# start: war.txt
+seed 1
+cond event: war begins
+spaceport
+depart
+land Zug
+cond event: war begins
+spaceport
+choose 2
+choose 2
+choose 1
+choose 3
+choose 1
+choose 1
+cond FW Katya 1: active
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Kornephoros
+jump Wei
+jump Alioth
+jump Holeb
+jump Rutilicus
+jump Menkent
+jump Vega
+jump Sol
+jump Caph
+jump Diphda
+jump Acamar
+jump Aldebaran
+jump Kursa
+jump Wazn
+land Glory
+cond FW Katya 1: done
+cond FW Katya 1B: active
+depart
+jump Alhena
+jump Menkalinan
+jump Capella
+jump Procyon
+jump Sirius
+jump Sol
+jump Vega
+jump Menkent
+jump Cebalrai
+jump Kaus Borealis
+jump Alnasl
+jump Wei
+jump Kornephoros
+jump Sabik
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Hadar
+land Skymoot
+cond FW Katya 1B: done
+choose 1
+spaceport
+choose 1
+cond FW Katya 2: active
+depart
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Sabik
+jump Kornephoros
+jump Wei
+jump Alioth
+jump Holeb
+jump Rutilicus
+jump Menkent
+jump Vega
+jump Altair
+jump Delta Capricorni
+jump Scheat
+jump Al Dhanab
+jump Achernar
+land Foundry
+choose 2
+choose 1
+choose 2
+choose 2
+cond FW Katya 2B: active
+depart
+jump Al Dhanab
+jump Scheat
+jump Delta Capricorni
+jump Altair
+jump Sol
+jump Sirius
+jump Procyon
+jump Pollux
+jump Castor
+land Geminus
+cond FW Katya 2C: active
+depart
+jump Pollux
+jump Procyon
+jump Sirius
+jump Sol
+jump Vega
+jump Menkent
+jump Cebalrai
+jump Rasalhague
+jump Zeta Aquilae
+land Rand
+cond FW Katya 2C: done
+spaceport
+choose 1
+choose 1
+cond FW Katya 3: active
+reload
+cond FW Katya 3: active
+depart
+land Rand
+cond FW Katya 3: active
