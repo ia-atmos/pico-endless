@@ -80,6 +80,9 @@ func sub (m, text) {
 func get (c) {
     _G.S.cond@c || 0
 }
+func landed (p) {
+    if _G.S.planet == p => 1 => 0
+}
 func has (c) {
     get(c) != 0
 }
@@ -276,6 +279,7 @@ func change (E) {
                 set p.attrs.a_spaceport = c@2 || nil
             }
             :attr     => set (W.planets@(c@1)).attrs@(c@2) = true
+            :draw     => int(c@1)
             :cond     => nil
         }
     }
@@ -321,6 +325,26 @@ func deferred (m) {
     forget(m)
     :defer
 }
+func failed (m) {
+    add(counter(m, "active"), -1)
+    add(counter(m, "failed"), 1)
+    forget(m)
+}
+
+;; The space a mission needs (Mission::HasSpace): its cargo in the free
+;; cargo space, its passengers in the free bunks and the crew above the
+;; required. What is taken is of the missions accepted.
+func space (I) {
+    val F = _G.S.flagship
+    var cargo, bunks = (F.cargo, F.bunks - F.crew)
+    loop _, x in _G.S.missions {
+        val J = _G.Ms@(x.id)
+        set cargo -= J.cargo
+        set bunks -= J.passengers
+    }
+    (I.cargo <= cargo) && (I.passengers <= bunks + F.crew - F.required)
+}
+
 func completed (m) {
     add(counter(m, "active"), -1)
     add(counter(m, "done"), 1)
@@ -329,9 +353,9 @@ func completed (m) {
 }
 
 [
-    key=key, tag=totag, get=get, has=has, set=cset, add=add, random=random,
+    key=key, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,
-    accepted=accepted, declined=declined, deferred=deferred, completed=completed,
+    accepted=accepted, declined=declined, failed=failed, space=space, deferred=deferred, completed=completed,
 ]

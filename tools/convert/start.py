@@ -32,7 +32,14 @@ for n in read(sys.argv[1]):
     elif t[0] == "planet":
         S["planet"] = ":p_" + key(t[1])
     elif t[0] == "ship" and S["ship"] is None:
+        # The flagship, the first ship: its name, and the space of its
+        # attributes (outfits that add space are not counted).
         S["ship"] = next(k.toks[1] for k in n.kids if k.toks[0] == "name")
+        attrs = {a.toks[0]: a.toks[1] for k in n.kids if k.toks[0] == "attributes"
+                 for a in k.kids if len(a.toks) == 2}
+        crew = next((k.toks[1] for k in n.kids if k.toks[0] == "crew"), "0")
+        flag = "[bunks=%s, crew=%s, required=%s, cargo=%s]" % (
+            attrs.get("bunks", 0), crew, attrs.get("required crew", 0), attrs.get("cargo space", 0))
     elif t[0] == "account":
         S["credits"] = int(next(k.toks[1] for k in n.kids if k.toks[0] == "credits"))
     elif t[0] == "conditions":
@@ -60,4 +67,5 @@ print("[" + ", ".join([
     "cond=[%s]" % ", ".join(cond),
     "events=[%s]" % ", ".join("[day=%d, e=:%s]" % e for e in events),
     "changes=[%s]" % ", ".join(changes),
+    "flagship=" + flag,
     "missions=[], avail=[]"]) + "]")

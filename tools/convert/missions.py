@@ -49,8 +49,13 @@ for n in everything:
             if k.toks[0] == "attributes":
                 sy["attrs"] += k.toks[1:]
     if n.toks[0] == "planet" and n.toks[1] not in planets:
-        pl = planets[n.toks[1]] = dict(name=n.toks[1], gov=None, attrs=[], security=0.25, served=False)
+        pl = planets[n.toks[1]] = dict(name=n.toks[1], gov=None, attrs=[], security=0.25, served=False,
+                                       land=0)
         for k in n.kids:
+            # The total weight of its landscapes (Planet::Load).
+            if k.toks[0] == "landscape":
+                pl["land"] += len(k.toks) - 1 if len(k.toks) > 1 else sum(
+                    int(g.toks[1]) if len(g.toks) > 1 else 1 for g in k.kids)
             if k.toks[0] == "government":
                 pl["gov"] = k.toks[1]
             if k.toks[0] == "attributes":
@@ -126,7 +131,7 @@ def write_world():
 # change yet makes the event unknown: it fails when it happens.
 QUIET_SYSTEM = {"fleet", "remove fleet", "add fleet", "description", "music", "haze",
                 "asteroids", "minables", "trade", "hazard", "remove hazard"}
-QUIET_PLANET = {"description", "landscape", "music", "bribe"}
+QUIET_PLANET = {"description", "music", "bribe"}
 
 def event_changes(ev):
     out, cnd, bad = [], [], []
@@ -145,6 +150,9 @@ def event_changes(ev):
                     bad.append("system " + " ".join(u))
         elif t[0] == "planet" and len(t) == 2 and t[1] in landable:
             pk = ":p_" + key(t[1])
+            # Loaded again, the planet draws its landscape (Planet::Load).
+            if landable[t[1]]["land"]:
+                out.append("[:draw, %d]" % landable[t[1]]["land"])
             for g in k.kids:
                 u = g.toks
                 if u[0] == "security" and len(u) == 2:
@@ -183,12 +191,19 @@ def write_events():
 
 # ----------------------------------------------------------- conditions
 
+# Conditions the game derives from the state (ConditionsStore providers):
+# `flagship planet: <name>` is 1 where the flagship is landed.
+def getc(name):
+    if name.startswith("flagship planet: "):
+        return "rt.landed(%s)" % planet(None, name[len("flagship planet: "):])
+    return "rt.get(:c_%s)" % key(name)
+
 def cond1(n):
     t = n.toks
     if t[0] == "has" and len(t) == 2:
-        return "rt.has(:c_%s)" % key(t[1])
+        return "(%s != 0)" % getc(t[1])
     if t[0] == "not" and len(t) == 2:
-        return "!rt.has(:c_%s)" % key(t[1])
+        return "(%s == 0)" % getc(t[1])
     if t[0] == "never" and len(t) == 1:
         return "false"
     if t[0] in ("and", "or") and len(t) == 1:
@@ -222,7 +237,7 @@ def expr(n, toks):
             die(n, "an operand expected")
         if t.lstrip("-").isdigit():
             return t
-        return "rt.random()" if t == "random" else "rt.get(:c_%s)" % key(t)
+        return "rt.random()" if t == "random" else getc(t)
     def binary(minp):
         lhs = operand()
         while peek() in PREC and PREC[peek()] > minp:
@@ -362,7 +377,7 @@ def conversation(m, node, convs):
             for o in n.kids:
                 if len(o.toks) != 1:
                     die(o, "unknown option")
-            L.append("rt.options(m, &[%s])" % ", ".join(s(o.toks[0]) for o in n.kids))
+            L.append("rt.options(m, &[%s])" % ", ".join(s(m["pay"](o.toks[0])) for o in n.kids))
             cases = [(i, one(o.kids, o)) for i, o in enumerate(n.kids, 1)]
             cases = ["    %d => %s" % (i, j) for i, j in cases if j]
             if cases:
@@ -379,7 +394,7 @@ def conversation(m, node, convs):
         elif t[0] == "scene" and len(t) == 2:
             dropped.append("%s: scene %s" % (n.at(), t[1]))
         elif len(t) == 1 and t[0] not in ENDS and t[0] not in ("name", "goto"):
-            L.append("rt.say(m, %s)" % s(t[0]))
+            L.append("rt.say(m, %s)" % s(m["pay"](t[0])))
             j = one(n.kids, n)
             if j:
                 L.append(j)
@@ -395,7 +410,8 @@ def conversation(m, node, convs):
 def mission(node):
     name = node.toks[1]
     m = dict(key=key(name), name=name, where=":spaceport", minor=False, src=[], dest=None,
-             wps=[], marks=[], offer=[], complete=[], on={}, enter=[], pay=lambda t: t)
+             wps=[], marks=[], offer=[], complete=[], fail=[], on={}, enter=[], pay=lambda t: t,
+             passengers=0, cargo=0, blocked=None)
     for n in node.kids:
         t = n.toks
         if t == ["minor"]:
@@ -420,7 +436,15 @@ def mission(node):
             m["offer"] = n.kids
         elif t == ["to", "complete"]:
             m["complete"] = n.kids
-        elif t[0] == "on" and len(t) == 2 and t[1] in ("offer", "accept", "decline", "visit", "complete"):
+        elif t == ["to", "fail"]:
+            m["fail"] = n.kids
+        elif t[0] == "passengers" and len(t) == 2:
+            m["passengers"] = int(t[1])
+        elif t[0] == "cargo" and len(t) == 3 and t[2].isdigit():
+            m["cargo"] = int(t[2])
+        elif t[0] == "blocked" and len(t) == 2:
+            m["blocked"] = t[1]
+        elif t[0] == "on" and len(t) == 2 and t[1] in ("offer", "accept", "decline", "fail", "visit", "complete"):
             m["on"][t[1]] = n
         elif t[0] == "on" and len(t) == 3 and t[1] == "enter":
             m["enter"].append((system(n, t[2]), n))
@@ -478,17 +502,25 @@ def task(m, convs):
         else:
             rest.append(k)
     eff = effects(m, rest)
+    # Declined (Mission::Do(DECLINE)): the counters, then its action.
+    dec = ["rt.declined(m)"]
+    if "decline" in m["on"]:
+        dec += action(m, m["on"]["decline"], convs) + [":decline"]
+    def declined(ind):
+        if len(dec) == 1:
+            return ["return " + dec[0]]
+        return ["return do {"] + [ind + "    " + l for l in dec] + [ind + "}"]
     if conv:
         L += ["do {", "    pin c = spawn %s(m)" % conv] + ["    " + e for e in eff]
         L += ["    val end = await c",
               "    match end {",
               "        :accept  => nil",
               "        :defer   => return rt.deferred(m)",
-              "        else     => return rt.declined(m)", "    }", "}"]
+              "        else     => " + "\n    ".join(declined("        ")), "    }", "}"]
     elif dialog:
         L += ["rt.offer(m, %s)" % dialog] + eff
         L += ["do {", "    val c = await :choice", "    if c@0 == 2 {",
-              "        return rt.declined(m)", "    }", "}"]
+              "        " + "\n    ".join(declined("        ")), "    }", "}"]
     else:
         L += eff
 
@@ -503,6 +535,15 @@ def task(m, convs):
     # task (`await @t :active`); declined, the task ends, after all labels.
     L += ["::active::", "par :any {"]
     B = []
+    if m["fail"]:
+        # `to fail`, as the game checks it at a landing, before it completes
+        # or visits (PlayerInfo::Land): Mission::Do(FAIL), its counters, then
+        # its action. The first branch, so that it goes before them.
+        B += ["::fail::", "loop {", "    await :land", "    until %s" % cond(m["fail"]), "}",
+              "rt.failed(m)"]
+        if "fail" in m["on"]:
+            B += action(m, m["on"]["fail"], convs)
+        B += [":fail", "} with {"]
     if n:
         B += ["::wps::", "par :any {", "    ::all::", "    par :all {"]
         for i, (sy, _) in enumerate(m["wps"]):
@@ -533,14 +574,17 @@ def task(m, convs):
 
 def info(m):
     # Mission::CanOffer: the source, `to offer`, then `repeat` (1 by default).
-    can = " && ".join(m["src"] + [cond(m["offer"]),
-                                  "rt.get(:c_%s) < 1" % key(m["name"] + ": offered")])
+    can = " && ".join(m["src"] + [cond(m["offer"])]
+                      + (["!(%s)" % cond(m["fail"])] if m["fail"] else [])
+                      + ["rt.get(:c_%s) < 1" % key(m["name"] + ": offered")])
     return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s,\n"
-            "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n        can=\\(p) { %s },\n    ],\n"
+            "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n"
+            "        passengers=%d, cargo=%d, blocked=%s,\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
                "true" if m["minor"] else "false", m["dest"][0] if m["dest"] else "nil",
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
-               ", ".join(str(d) for d in draws(m)), can))
+               ", ".join(str(d) for d in draws(m)), m["passengers"], m["cargo"],
+               s(m["blocked"]) if m["blocked"] else "nil", can))
 
 def main():
     os.makedirs(OUT, exist_ok=True)

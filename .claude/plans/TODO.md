@@ -22,7 +22,11 @@ M0 to M6; the documents of `doc/`.
 
 - #23 The converter, over the 45 missions of the prologue (`free worlds
   0 prologue.txt`). Done: Pact Recon 0-3, Pact Questioning (conditions
-  with arithmetic, no destination, offer effects as the offer opens).
+  with arithmetic, no destination, offer effects as the offer opens),
+  FW Katya 1 and 1B (events that change the world, dated, from a saved
+  game at 3 7 3014; `to fail`, `on decline`, passengers and cargo,
+  `flagship planet`). Next: the rest of the Katya chain (1C is
+  invisible and has NPCs; Alt 2, 2 to 7C are passengers).
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
   the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,

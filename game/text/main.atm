@@ -104,7 +104,7 @@ task Game (S) {
     ;; (PlayerInfo::MissionToOffer): each one asked draws again.
     val func offerable (place) {
         val p = W.planets@(S.planet)
-        first(S.avail, \(x) { (Ms@x).place == place && (Ms@x).can(p) })
+        first(S.avail, \(x) { (Ms@x).place == place && (Ms@x).can(p) && rt.space(Ms@x) })
     }
 
     ;; One frame of the planet, or of its spaceport (PlanetPanel::Step,
@@ -118,8 +118,9 @@ task Game (S) {
         if k == nil {
             val p = W.planets@(S.planet)
             loop _, x in S.avail {
-                if (Ms@x).place == place {
-                    (Ms@x).can(p)
+                val I = Ms@x
+                if I.place == place && I.can(p) && !rt.space(I) && I.blocked {
+                    throw :error, "a blocked offer (" ++ I.name ++ "): not in the port yet"
                 }
             }
         }
@@ -195,6 +196,7 @@ task Game (S) {
             await Place(:spaceport)
         }
         vector.clear(S.avail)
+        set S.planet = nil              ;; in flight: no `flagship planet`
         day()
         print("== departed")
     }
@@ -208,11 +210,13 @@ var next = fresh()
 loop {
     set _G.S = next
     val S = _G.S
+    ;; Seeded again (PlayerInfo::Clear), then the changes of the save
+    ;; (PlayerInfo::ApplyChanges), which draw.
+    rt.seed(fixed)
     set _G.W = data.copy(W0)
     loop _, e in S.changes {
         rt.change(_G.Es@e)
     }
-    rt.seed(fixed)
     pin game = spawn Game(S)
     emit :settle
     val more = loop {

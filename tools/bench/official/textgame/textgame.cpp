@@ -63,6 +63,10 @@ namespace {
 		// (SpaceportPanel.cpp:73), for missions only.
 		void Step() override
 		{
+			// PlanetPanel.cpp:111: the flagship, as each frame asks it. It
+			// fills the cache that derived conditions read
+			// (`flagship planet: <name>`, PlayerInfo.cpp:4640).
+			player.Flagship();
 			if(!GetUI().IsTop(this))
 				return;
 			Mission *mission = nullptr;

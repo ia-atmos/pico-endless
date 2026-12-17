@@ -1,0 +1,46 @@
+# start: war.txt
+seed 2
+depart
+land Zug
+spaceport
+choose 2
+choose 2
+choose 1
+choose 1
+choose 2
+cond FW Katya 1: declined
+cond FW Katya 1: offered
+reload
+depart
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+land Zug
+reload
+cond event: FW Katya Alt 2: ready
+depart
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Zubeneschamali
+land Zug
+cond event: FW Katya Alt 2: ready
+cond event: initial deployment 1
+reload
+cond event: FW Katya Alt 2: ready
+spaceport

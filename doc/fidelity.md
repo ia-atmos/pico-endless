@@ -18,3 +18,23 @@ comparison (`tst/missions/known.sed`):
   data does not tell; the port lists them in the order of the data.
 
 Left out of both (#28): mission NPCs, news, the economy of a day.
+
+Left out of the port, and not reached by the tests:
+
+- An event changes, of the world, only what the port has: governments of
+  systems, security, ports, shipyards and outfitters (as attributes), a
+  required reputation. Each planet it changes draws its landscape, as
+  `Planet::Load` does, also when a load applies it again. An event that
+  changes anything else the port has (links, objects, planet attributes)
+  fails when it happens.
+- A port of a planet's own (`port`) gives it the attribute `port` only:
+  the game gives `spaceport` too when it has every service.
+- `to fail` is checked at a landing (`PlayerInfo::Land`), and when an
+  offer is made; not at a new day, nor right after an accept.
+- The space of the flagship is of its attributes in the saved game, not
+  of its outfits. A mission blocked for space, with a `blocked` message,
+  stops the port: the message is not shown yet.
+- Derived conditions: only `flagship planet: <name>`.
+
+The oracle asks the flagship at each frame, as `PlanetPanel::Step`
+does: it fills the cache that `flagship planet: <name>` reads.
