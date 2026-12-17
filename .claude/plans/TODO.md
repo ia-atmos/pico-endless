@@ -29,9 +29,14 @@ M0 to M6; the documents of `doc/`.
   7C from a save on Rand with `FW Katya 3: done` (3 needs a drone
   disabled and boarded: flight and outfits). Converted, not reached by a
   test: Alt 2 (needs `assisted free worlds`); left out: 1C (invisible,
-  NPCs). Next: FW Commitment, Rescue Katya 1 and 2 (`chosen sides`,
-  which fails the open Katya missions; the event "capture of
-  Kornephoros"), then the FW Recon and Escort missions (NPCs).
+  NPCs). FW Commitment, Rescue Katya 1 and 2, from a save on Zug in
+  September 3014 (`chosen sides`, which fails FW Commitment at a load;
+  "capture of Kornephoros"; a conversation that ends in `launch`). Not
+  converted: FW Katya Failed (invisible, non-blocking, `fail`). Next:
+  the FW Recon and Escort missions, Defend Sabik (NPCs: flight).
+- #29 `S.launch`: a flag that a conversation ending in `launch` sets and
+  the command loop reads, to take off after the frames. Question for
+  the author: an event the Game awaits instead.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
   the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,

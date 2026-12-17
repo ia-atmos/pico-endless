@@ -111,6 +111,10 @@ task Game (S) {
     ;; SpaceportPanel::Step): the mission it offers, or nil, after the
     ;; draws of PlayerInfo::HandleBlockedMissions.
     val func frame (place) {
+        ;; To launch (PlanetPanel::TakeOffIfReady): the landing missions only.
+        if S.launch {
+            return offerable(:landing)
+        }
         val k = ifs {
             place == :landing => offerable(:landing)
             else => offerable(:spaceport) || offerable(:landing)
@@ -197,6 +201,7 @@ task Game (S) {
         }
         vector.clear(S.avail)
         set S.planet = nil              ;; in flight: no `flagship planet`
+        set S.launch = nil
         day()
         print("== departed")
     }
@@ -218,6 +223,9 @@ loop {
         rt.change(_G.Es@e)
     }
     pin game = spawn Game(S)
+    ;; A loaded game lands again (PlayerInfo::Land, freshlyLoaded): the
+    ;; missions fail or end, with no visit, no check, no new missions.
+    emit :land [S.planet, true]
     emit :settle
     val more = loop {
         val line = io.read()
@@ -241,6 +249,11 @@ loop {
                     else          => throw :error, "unknown command"
                 }
                 emit :settle
+                ;; The landing offered nothing more: the take-off a
+                ;; conversation asked for (PlanetPanel::TakeOffIfReady).
+                if S.launch {
+                    emit :cmd.depart
+                }
             }
         }
     }

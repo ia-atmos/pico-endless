@@ -58,6 +58,7 @@ namespace {
 		void Draw() override {}
 		bool inSpaceport = false;
 		bool offered = false;
+		bool launch = false;
 
 		// PlanetPanel::Step (PlanetPanel.cpp:186) and SpaceportPanel::Step
 		// (SpaceportPanel.cpp:73), for missions only.
@@ -66,7 +67,24 @@ namespace {
 			// PlanetPanel.cpp:111: the flagship, as each frame asks it. It
 			// fills the cache that derived conditions read
 			// (`flagship planet: <name>`, PlayerInfo.cpp:4640).
-			player.Flagship();
+			const Ship *flagship = player.Flagship();
+			// PlanetPanel.cpp:112, then TakeOffIfReady (PlanetPanel.cpp:358):
+			// a conversation ended in `launch`. The landing missions not yet
+			// offered come first; then the take-off, done by the driver.
+			if(flagship && flagship->CanBeFlagship() && player.ShouldLaunch())
+			{
+				if(!GetUI().IsTop(this))
+					return;
+				Mission *mission = player.MissionToOffer(Mission::LANDING);
+				if(mission)
+				{
+					offered = true;
+					mission->Do(Mission::OFFER, player, &GetUI());
+				}
+				else
+					launch = true;
+				return;
+			}
 			if(!GetUI().IsTop(this))
 				return;
 			Mission *mission = nullptr;
@@ -142,6 +160,19 @@ int main(int argc, char *argv[])
 	// conversation that has ended is left, and the planet runs frames
 	// until one of them offers nothing (one frame at least). An offer
 	// waits for the player.
+	// PlanetPanel::TakeOff (PlanetPanel.cpp:606), then Engine::Place
+	// (Engine.cpp:274), which enters the system: a day passes.
+	auto takeOff = [&]() {
+		if(!player->TakeOff(ui, true))
+			Fail("cannot take off");
+		ui.Pop(place.get());
+		place.reset();
+		player->SetPlanet(nullptr);
+		player->Flagship()->SetPlanet(nullptr);
+		player->AdvanceDate();
+		TextLog::Line("== departed");
+	};
+
 	auto settle = [&]() {
 		for(int guard = 0; guard < 1000; ++guard)
 		{
@@ -154,6 +185,11 @@ int main(int argc, char *argv[])
 			// The game has no RTTI: a panel is known by the pointers the hooks keep.
 			if(place && top == place)
 			{
+				if(place->launch)
+				{
+					takeOff();
+					return;
+				}
 				if(!place->offered)
 					return;
 				place->offered = false;
@@ -252,16 +288,7 @@ int main(int argc, char *argv[])
 		else if(cmd == "depart")
 		{
 			landed();
-			// PlanetPanel::TakeOff (PlanetPanel.cpp:606), then Engine::Place
-			// (Engine.cpp:274), which enters the system: a day passes.
-			if(!player->TakeOff(ui, true))
-				Fail("cannot take off");
-			ui.Pop(place.get());
-			place.reset();
-			player->SetPlanet(nullptr);
-			player->Flagship()->SetPlanet(nullptr);
-			player->AdvanceDate();
-			TextLog::Line("== departed");
+			takeOff();
 		}
 		else if(cmd == "choose")
 		{

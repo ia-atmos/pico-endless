@@ -1,0 +1,40 @@
+seed 1
+depart
+land Zug
+cond FW Commitment: active
+depart
+jump Hadar
+jump Izar
+jump Acrux
+jump Minkar
+jump Spica
+jump Gamma Corvi
+land Bourne
+choose 2
+cond Rescue Katya 1: offered
+depart
+land Bourne
+choose 1
+choose 2
+cond chosen sides
+cond event: capture of Kornephoros
+cond FW Commitment: active
+reload
+cond FW Commitment: active
+depart
+jump Spica
+jump Minkar
+jump Acrux
+jump Izar
+jump Hadar
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Sabik
+jump Kornephoros
+land Clink
+cond event: capture of Kornephoros
+choose 3
+jump Sabik
+land Longjump
+cond Rescue Katya 2: done
+cond FW Commitment: failed

@@ -464,6 +464,15 @@ def mission(node):
                 m["subs"].append((k.toks[0], k.toks[1], cond(k.kids)))
         elif t[0] == "on" and len(t) == 2 and t[1] in ("offer", "accept", "decline", "fail", "visit", "complete"):
             m["on"][t[1]] = n
+        elif t == ["on", "abort"]:
+            # The player aborts a mission from the mission panel: the port
+            # has no such command, the action is never done.
+            m["on"]["abort"] = n        # for its draws (Mission::Instantiate)
+            dropped.append("%s: on abort of %r (no command aborts)" % (n.at(), name))
+        elif t == ["autosave"]:
+            # A save of its own after the accept (PlayerInfo::Autosave): no
+            # change to the game.
+            pass
         elif t[0] == "on" and len(t) == 3 and t[1] == "enter":
             m["enter"].append((system(n, t[2]), n))
         elif t == ["npc"]:
@@ -539,8 +548,13 @@ def task(m, convs):
         L += ["    val end = await c",
               "    match end {",
               "        :accept  => nil",
+              "        :launch  => rt.launch()",
               "        :defer   => return rt.deferred(m)",
-              "        else     => " + "\n    ".join(declined("        ")), "    }", "}"]
+              "        :depart  => { rt.launch() ; return rt.deferred(m) }",
+              "        :flee    => rt.launch()",
+              "        else     => nil", "    }",
+              "    if end != :accept && end != :launch {",
+              "        " + "\n    ".join(declined("        ")), "    }", "}"]
     elif dialog:
         L += ["rt.offer(m, %s)" % dialog] + eff
         L += ["do {", "    val c = await :choice", "    if c@0 == 2 {",
@@ -575,14 +589,18 @@ def task(m, convs):
                   "        ::d::",
                   "    } with {"]
         B[-1] = "    }"
-        B += ["} with {", "    loop {", "        await :land &[%s]" % dest]
-        B += ["        " + l for l in visit]
+        # A landing of a load (`:land [p, true]`) is not a visit
+        # (PlayerInfo::StepMissions, freshlyLoaded).
+        B += ["} with {", "    loop {", "        val e = await :land &[%s]" % dest]
+        if visit:
+            B += ["        if !e@1 {"] + ["            " + l for l in visit] + ["        }"]
         B += ["    }", "}"]
     has = cond(m["complete"])
     for o, k in m["outfits"]:
         has += " && rt.outfits(%s) >= %d" % (s(o), k)
-    B += ["::ret::", "loop {", "    await :land &[%s]" % dest, "    until %s" % has]
-    B += ["    " + l for l in visit]
+    B += ["::ret::", "loop {", "    val e = await :land &[%s]" % dest, "    until %s" % has]
+    if visit:
+        B += ["    if !e@1 {"] + ["        " + l for l in visit] + ["    }"]
     B += ["}", "rt.completed(m)"]
     if "complete" in m["on"]:
         B += action(m, m["on"]["complete"], convs)

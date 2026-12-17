@@ -40,8 +40,17 @@ Left out of the port, and not reached by the tests:
   stops the port.
 - `clearance` spares the check of the authorities at the destination;
   its message, of a hail in flight, is not shown.
+- `on abort`: no command aborts a mission; the action only draws, as
+  the game draws for it when it creates the mission.
+- `autosave`: no save of its own.
 - `substitutions` are chosen when the offer opens; the game chooses them
   when it creates the mission, at the landing, before the frames.
 
 The oracle asks the flagship at each frame, as `PlanetPanel::Step`
 does: it fills the cache that `flagship planet: <name>` reads.
+
+The oracle takes off after a conversation that ends in `launch`, `flee`
+or `depart`, as `PlanetPanel::TakeOffIfReady`: the landing missions not
+yet offered first. A load lands again (`PlayerInfo::Land`, freshly
+loaded): the missions fail or end, with no visit, no check of the
+authorities and no new missions; the port does the same.

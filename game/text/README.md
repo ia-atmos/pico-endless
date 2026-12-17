@@ -75,6 +75,9 @@ the conditions, the events to come and those that happened). The tests
 start landed on Zug, `tst/missions/start.txt`, or on a plan's
 `# start: <save>`.
 
+A conversation that ends in `launch` takes off after the frames, as the
+game does; a load lands again, so the missions fail or end there.
+
 ## Events
 
 An event (`gen/events.atm`) sets its condition (`event: <name>`), then

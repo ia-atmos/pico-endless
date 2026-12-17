@@ -367,6 +367,12 @@ func space (I) {
     (I.cargo <= cargo) && (I.passengers <= bunks + F.crew - F.required)
 }
 
+;; A conversation that ends in `launch` (or `flee`, `depart`): the player
+;; takes off as soon as the landing offers nothing more (PlanetPanel::Step).
+func launch () {
+    set _G.S.launch = true
+}
+
 func completed (m) {
     add(counter(m, "active"), -1)
     add(counter(m, "done"), 1)
@@ -379,5 +385,5 @@ func completed (m) {
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,
-    accepted=accepted, declined=declined, failed=failed, space=space, outfit=outfit, outfits=outfits, deferred=deferred, completed=completed,
+    accepted=accepted, declined=declined, failed=failed, space=space, outfit=outfit, outfits=outfits, launch=launch, deferred=deferred, completed=completed,
 ]
