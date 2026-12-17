@@ -60,6 +60,13 @@ for n in everything:
             # Planet::inhabited: a port, a required reputation, defense fleets.
             if k.toks[0] in ("spaceport", "port", "required reputation", "tribute"):
                 pl["served"] = True
+        # The attributes the game gives a planet by what it has (Planet::Load,
+        # AUTO_ATTRIBUTES): a default spaceport has every service; a port
+        # of its own, here, only the name.
+        ks = {k.toks[0] for k in n.kids}
+        auto = [("spaceport", "spaceport" in ks), ("port", "spaceport" in ks or "port" in ks),
+                ("shipyard", "shipyard" in ks), ("outfitter", "outfitter" in ks)]
+        pl["attrs"] += [a for a, on in auto if on and a not in pl["attrs"]]
 # Governments with zones of enforcement (Government::CanEnforce): the
 # converter does not know them yet.
 enforcing = {n.toks[1] for n in everything if n.toks[0] == "government" and len(n.toks) == 2
@@ -68,7 +75,6 @@ for sy in systems.values():
     for o in sy["objs"]:
         if o in planets and "sys" not in planets[o]:
             planets[o]["sys"] = sy["name"]
-            planets[o]["gov"] = planets[o]["gov"] or sy["gov"]
 
 def unique(names, what):
     seen = {}
@@ -99,16 +105,81 @@ def write_world():
             attrs = ", ".join("a_%s=true" % key(a) for a in p["attrs"])
             # PlayerInfo::Fine: the authorities of an inhabited planet check
             # each landing.
-            if p["gov"] in enforcing:
+            if (p["gov"] or systems[p["sys"]]["gov"]) in enforcing:
                 raise SystemExit("planet %r: its government has zones of enforcement" % n)
             fine = p["served"] and "uninhabited" not in p["attrs"]
-            f.write("        p_%s = [name=%s, sys=:s_%s, gov=:g_%s, attrs=[%s], fine=%s, security=%r],\n"
-                    % (key(n), s(n), key(p["sys"]), key(p["gov"]), attrs,
+            # The government of its own, or nil: the system's (Planet::GetGovernment).
+            gov = ":g_" + key(p["gov"]) if p["gov"] else "nil"
+            f.write("        p_%s = [name=%s, sys=:s_%s, gov=%s, attrs=[%s], fine=%s, security=%r],\n"
+                    % (key(n), s(n), key(p["sys"]), gov, attrs,
                        "true" if fine else "false", p["security"]))
         f.write("    ],\n    systems = [\n")
         for n in sorted(systems):
-            f.write("        s_%s = [name=%s],\n" % (key(n), s(n)))
+            f.write("        s_%s = [name=%s, gov=:g_%s],\n" % (key(n), s(n), key(systems[n]["gov"])))
         f.write("    ],\n]\n")
+
+# ---------------------------------------------------------------- events
+
+# What an event changes in the world of the port (GameEvent::Apply, then
+# GameData::Change). The rest of what events change (fleets, texts,
+# attitudes) is not in the port: left out. What the port has and cannot
+# change yet makes the event unknown: it fails when it happens.
+QUIET_SYSTEM = {"fleet", "remove fleet", "add fleet", "description", "music", "haze",
+                "asteroids", "minables", "trade", "hazard", "remove hazard"}
+QUIET_PLANET = {"description", "landscape", "music", "bribe"}
+
+def event_changes(ev):
+    out, cnd, bad = [], [], []
+    for k in ev.kids:
+        t = k.toks
+        if t[0] in ("date", "government", "visit", "unvisit", "visit planet", "unvisit planet"):
+            continue
+        if t[0] == "system" and len(t) == 2 and t[1] in systems:
+            for g in k.kids:
+                u = g.toks
+                if u[0] == "government" and len(u) == 2:
+                    out.append("[:gov, :s_%s, :g_%s]" % (key(t[1]), key(u[1])))
+                elif u[0] in QUIET_SYSTEM or (u[0] in ("add", "remove") and u[1:2] and u[1] in QUIET_SYSTEM):
+                    pass
+                else:
+                    bad.append("system " + " ".join(u))
+        elif t[0] == "planet" and len(t) == 2 and t[1] in landable:
+            pk = ":p_" + key(t[1])
+            for g in k.kids:
+                u = g.toks
+                if u[0] == "security" and len(u) == 2:
+                    out.append("[:security, %s, %s]" % (pk, float(u[1])))
+                elif u[0] in ("spaceport", "port"):
+                    out.append("[:port, %s, %s]" % (pk, "true" if u[0] == "spaceport" else "false"))
+                elif u[0] == "required reputation":
+                    out.append("[:served, %s]" % pk)
+                elif u[0] in ("shipyard", "outfitter") and len(u) == 2:
+                    out.append("[:attr, %s, :a_%s]" % (pk, u[0]))
+                elif u[0] in QUIET_PLANET:
+                    pass
+                else:
+                    bad.append("planet " + " ".join(u))
+        elif t[0] in ("set", "clear") and len(t) == 2:
+            cnd.append("[:cond, :c_%s, %d]" % (key(t[1]), t[0] == "set"))
+        else:
+            bad.append(" ".join(t))
+    return cnd + out, bad
+
+def write_events():
+    """Each event by its name (GameData::Events): the condition it sets,
+    then what it changes, in its order."""
+    with open(os.path.join(OUT, "events.atm"), "w") as f:
+        f.write(";; Generated by tools/convert/missions.py: do not edit.\n[\n")
+        seen = set()
+        for n in everything:
+            if n.toks[0] != "event" or len(n.toks) != 2 or n.toks[1] in seen:
+                continue
+            seen.add(n.toks[1])
+            ch, bad = event_changes(n)
+            f.write("    e_%s = [name=%s, cond=:c_event_%s, changes=[%s]%s],\n"
+                    % (key(n.toks[1]), s(n.toks[1]), key(n.toks[1]), ", ".join(ch),
+                       ", unknown=%s" % s("; ".join(bad)) if bad else ""))
+        f.write("]\n")
 
 # ----------------------------------------------------------- conditions
 
@@ -184,7 +255,7 @@ def source(m, nodes):
         if t[0] == "attributes":
             e = "rt.any(p.attrs, &[%s])" % ", ".join(":a_" + key(a) for a in t[1:])
         elif t[0] == "government":
-            e = "rt.isin(p.gov, &[%s])" % ", ".join(":g_" + key(a) for a in t[1:])
+            e = "rt.isin(rt.gov(p), &[%s])" % ", ".join(":g_" + key(a) for a in t[1:])
         elif t[0] == "system":
             e = "rt.isin(p.sys, &[%s])" % ", ".join(system(n, a) for a in t[1:])
         elif t[0] == "planet":
@@ -231,7 +302,7 @@ def effects(m, nodes):
         elif t[0] == "event" and len(t) in (2, 3):
             # One day by default; GameAction::Instantiate draws the day of a
             # range, here of one day only.
-            ev.append("rt.event(:c_event_%s, %s)" % (key(t[1]), t[2] if len(t) == 3 else 1))
+            ev.append("rt.event(:e_%s, %s)" % (key(t[1]), t[2] if len(t) == 3 else 1))
         elif t[0] == "set" and len(t) == 2:
             cnd.append("rt.set(:c_%s, 1)" % key(t[1]))
         elif t[0] == "clear" and len(t) == 2:
@@ -474,6 +545,7 @@ def info(m):
 def main():
     os.makedirs(OUT, exist_ok=True)
     write_world()
+    write_events()
     nodes = {n.toks[1]: n for n in read(os.path.join(ES, "data", FILE)) if n.toks[0] == "mission"}
     ms, convs, tasks = [], [], []
     for name in WANT:

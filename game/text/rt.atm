@@ -225,8 +225,65 @@ func pay (n) {
     set _G.S.credits += n
     print(to.stringf("[credits] %d", _G.S.credits))
 }
-func event (c, days) {
-    vector.insert(_G.S.events, [day=_G.S.day+days, c=c])
+
+;; EVENTS (PlayerInfo::AddEvent): due today, it happens now; else it waits
+;; in S.events, in the order of the days, after those of the same day.
+func event (e, days) {
+    if days <= 0 {
+        happen(e)
+    } else {
+        val es = _G.S.events
+        val day = _G.S.day + days
+        var i = 0
+        loop {
+            until i == #es || es@i.day > day
+            set i += 1
+        }
+        vector.insert(es, i, [day=day, e=e])
+    }
+}
+
+;; It happens (PlayerInfo::TriggerEvent): its condition and conditions,
+;; then its changes to the world, kept in S.changes for the next load.
+func happen (e) {
+    val E = _G.Es@e
+    if E.unknown {
+        throw :error, "event \"" ++ E.name ++ "\": the port cannot change " ++ E.unknown
+    }
+    cset(E.cond, 1)
+    loop _, c in E.changes {
+        if c@0 == :cond {
+            cset(c@1, c@2)
+        }
+    }
+    change(E)
+    vector.insert(_G.S.changes, e)
+}
+
+;; What an event changes in the world (GameData::Change); a load does it
+;; again, in the same order, over the world as the data has it.
+func change (E) {
+    val W = _G.W
+    loop _, c in E.changes {
+        match c@0 {
+            :gov      => set (W.systems@(c@1)).gov = c@2
+            :security => set (W.planets@(c@1)).security = c@2
+            :served   => set (W.planets@(c@1)).fine = !(W.planets@(c@1)).attrs.a_uninhabited
+            :port     => {
+                val p = W.planets@(c@1)
+                set p.fine = !p.attrs.a_uninhabited
+                set p.attrs.a_port = true
+                set p.attrs.a_spaceport = c@2 || nil
+            }
+            :attr     => set (W.planets@(c@1)).attrs@(c@2) = true
+            :cond     => nil
+        }
+    }
+}
+
+;; The government of a planet: its own, or its system's.
+func gov (p) {
+    p.gov || (_G.W.systems@(p.sys)).gov
 }
 func unmark (m, sy) {
     loop i, x in m.marks {
@@ -275,6 +332,6 @@ func completed (m) {
     key=key, tag=totag, get=get, has=has, set=cset, add=add, random=random,
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
-    log=log, logx=logx, pay=pay, event=event, unmark=unmark, forget=forget,
+    log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,
     accepted=accepted, declined=declined, deferred=deferred, completed=completed,
 ]

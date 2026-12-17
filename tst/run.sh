@@ -24,18 +24,23 @@ python3 tools/convert/missions.py "$ES" game/text/gen \
 for p in tst/missions/*.plan; do
     n=$(basename "$p" .plan)
     s=tst/missions/$n.script
+    # The saved game the plan starts from: a line `# start: <save>`, else
+    # start.txt; the port has it through tools/convert/start.py.
+    st=tst/missions/$(sed -n 's/^# start: //p' "$p" | head -1)
+    [ "$st" = tst/missions/ ] && st=tst/missions/start.txt
+    python3 tools/convert/start.py "$st" > "$TMP/$n.start"
     if [ "$oracle" ]; then
-        python3 "$ORACLE/expand.py" tst/missions/start.txt $MS < "$p" > "$TMP/$n.script"
+        grep -v '^#' "$p" | python3 "$ORACLE/expand.py" "$st" $MS > "$TMP/$n.script"
         cmp "$TMP/$n.script" "$s" || { echo "FAIL $n: the plan expands to another script"; exit 1; }
     fi
-    SAVE="$TMP/$n.save" "$ATMOS" game/text/main.atm < "$s" > "$TMP/$n.port"
+    START="$TMP/$n.start" SAVE="$TMP/$n.save" "$ATMOS" game/text/main.atm < "$s" > "$TMP/$n.port"
     sum=$(sha256sum < "$TMP/$n.port" | cut -d' ' -f1)
     if [ "$sum" != "$(cat "tst/missions/$n.sum")" ]; then
         echo "FAIL $n: transcript changed ($sum)"; exit 1
     fi
     how="by its sum"
     if [ "$oracle" ]; then
-        "$ORACLE/run.sh" tst/missions/start.txt $MS < "$s" | sed -f tst/missions/known.sed > "$TMP/$n.oracle"
+        "$ORACLE/run.sh" "$st" $MS < "$s" | sed -f tst/missions/known.sed > "$TMP/$n.oracle"
         diff "$TMP/$n.oracle" "$TMP/$n.port" > "$TMP/$n.diff" || {
             echo "FAIL $n: the port differs from the oracle"; head -20 "$TMP/$n.diff"; exit 1; }
         how="equal to the oracle"

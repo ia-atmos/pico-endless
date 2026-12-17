@@ -9,25 +9,23 @@ import io, data, to, vector, os
 
 val rt = import "rt.atm"
 set _G.rt = rt
-val W = import "gen/world.atm"
-set _G.W = W
+;; The world as the data has it; each game changes a copy of it, by the
+;; events that happened (S.changes).
+val W0 = import "gen/world.atm"
+loop id, p in W0.planets {
+    set p.id = id
+}
+set _G.Es = import "gen/events.atm"
 val Ms = import "gen/missions.atm"
 set _G.Ms = Ms
 
-loop id, p in W.planets {
-    set p.id = id
-}
-
 val FILE = os.getenv("SAVE") || "save.atm"
 
-;; The saved game of tst/missions/start.txt: landed on Zug, as loaded.
+;; The game starts from $START, a saved game of the official game as
+;; tools/convert/start.py gives it (tst/missions/start.txt: landed on Zug).
 func fresh () {
-    [
-        first="Tracy", last="Tracer", ship="Trace One",
-        day=0, credits=0,
-        at=:play [:landed], planet=:p_zug, system=:s_zubeneschamali,
-        cond=[], events=[], missions=[], avail=[],
-    ]
+    pin f = io.open(os.getenv("START") || "gen/start.atm")
+    data.load(io.read(f, :all))
 }
 
 ;; A save takes where each task is (data.path): the game, and each
@@ -54,6 +52,7 @@ func first (xs, f) {
 }
 
 task Game (S) {
+    val W = _G.W
     pin missions = tasks()
 
     ;; Each mission and its task. A save (:save) takes where each task is
@@ -72,9 +71,8 @@ task Game (S) {
     val func day () {
         set S.day += 1
         loop {
-            val k = first(S.events, \(e) { e.day <= S.day })
-            until k == nil
-            rt.set((vector.remove(S.events, k)).c, 1)
+            until #S.events == 0 || S.events@0.day > S.day
+            rt.happen((vector.remove(S.events, 0)).e)
         }
     }
 
@@ -210,6 +208,10 @@ var next = fresh()
 loop {
     set _G.S = next
     val S = _G.S
+    set _G.W = data.copy(W0)
+    loop _, e in S.changes {
+        rt.change(_G.Es@e)
+    }
     rt.seed(fixed)
     pin game = spawn Game(S)
     emit :settle

@@ -68,8 +68,24 @@ or in its spaceport,
 `depart`, `spaceport`, `choose N` (an option of a conversation; for an
 offer in a dialog, 1 accepts and 2 declines), `cond Name` (prints a
 condition), `save` (writes the state to `$SAVE`), `reload` (saves, ends
-every task, and starts again from the file). A game starts landed on
-Zug, as `tst/missions/start.txt`, the saved game of the oracle.
+every task, and starts again from the file). A game starts from
+`$START` (default `gen/start.atm`): a saved game of the official game,
+converted by `tools/convert/start.py` (the pilot, the date, the planet,
+the conditions, the events to come and those that happened). The tests
+start landed on Zug, `tst/missions/start.txt`, or on a plan's
+`# start: <save>`.
+
+## Events
+
+An event (`gen/events.atm`) sets its condition (`event: <name>`), then
+changes the world: the government of a system, the security of a
+planet, a port, a shipyard or an outfitter (as attributes), a required
+reputation. Fleets, texts and attitudes are not in the port, and are
+left out; anything else the world has (links, objects, attributes of
+planets) makes the event fail when it happens, until the port has it.
+The world of a game is a copy of the data's, changed again at each load
+by the events that happened, in order (`S.changes`, as the `changes` of
+a saved game). The government of a planet is its own or its system's.
 
 ## As the official game
 
