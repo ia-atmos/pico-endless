@@ -428,10 +428,8 @@ def task(m, convs):
     L += ["rt.accepted(m)"]
     if "accept" in m["on"]:
         L += action(m, m["on"]["accept"], convs)
-    # The offer ended, accepted: a flag in its pub, for who offers it after
-    # the spawn, and an event with the mission, for who awaits it; @2 is
-    # the owner of the pool. Declined, the task ends.
-    L += ["set pub = true", "emit @2 :offered [m]"]
+    # The end of the offer, accepted: who offers awaits this label at the
+    # task (`await @t :active`); declined, the task ends, after all labels.
     L += ["::active::", "par :any {"]
     B = []
     if n:

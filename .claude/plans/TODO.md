@@ -44,8 +44,8 @@ M0 to M6; the documents of `doc/`.
 ## Done
 
 - #25 G1 to G3 of `doc/compiler.md`: `data.path` (lang 37b2f68) and the
-  end of an offer by a flag in `pub` and `:offered [m]` (the author,
-  2026-12-17), both in the port.
+  end of an offer by `await @t :active` (lang a18129be), both in the
+  port.
 - #21 The text game against the official one: `es-textgame`
   (`tools/bench/official/textgame`) plays the same scripts; the port's
   transcripts are equal to it (254 lines in one go, 178 with 6 reloads),

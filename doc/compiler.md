@@ -80,26 +80,23 @@ Status: gone with G1 (lang 37b2f68): the path is read at the save.
 The mission is one task, from the offer to the end, so the task that
 offers them one at a time must wait for the offer alone, not for the
 task. A task that could be awaited at a label (`await t :active`) would
-say it. Status: with the language as it is, by the author's design
-(2026-12-17): the accepted mission sets a flag in its `pub` and emits
-`:offered [m]` to the owner of its pool (`@2`, since an `emit` with no
-target reaches only the task itself); the offerer checks the flag after
-the spawn (a mission accepted as it is spawned), or awaits the event of
-its own mission or the end of the task:
+say it. Status: done with `await @t :label` (lang a18129be). The mission
+names the end of its offer, accepted, with the label `::active::`; the
+offerer awaits it at the task, which holds at once if the task is there
+or past it (accepted as it was spawned), and gives the value of an
+ended task (declined or deferred, it returns before the label):
 
 ```
-set x.t = spawn @missions T(m)
-if !x.t.pub {
-    await <x.t || :offered [m]>
-}
+val t = spawn @missions T(m)
+set x.t = t
+await @t :active
 ```
 
-The event carries the mission, so two offers open at once do not wake
-each other. What remains: `@2` counts levels, and the `if` reads a flag.
-An `await t :label` latched by the runtime is under discussion
-(`atmos-handle`). The first form, an `:offered` with no mission in a
-`par :any` (5afe2da), followed an IDIOMS entry whose example the author
-had not seen.
+Two offers open at once do not wake each other: each awaits its own
+task. Before, a flag in `pub` and an event `:offered [m]` sent to `@2`
+(750af75), and first an `:offered` in a `par :any` (5afe2da).
+`@x.t` is not a place for `await` (`expected tag after the place`), so
+the task goes through a local.
 
 ### Small ones
 

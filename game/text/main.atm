@@ -128,18 +128,17 @@ task Game (S) {
         k
     }
 
-    ;; An offer ends when the mission is accepted (its pub, if accepted as
-    ;; it is spawned, or :offered with it), or when its task ends (declined
-    ;; or deferred: it forgets itself, rt.declined).
+    ;; An offer ends when the mission reaches ::active:: (accepted), or
+    ;; ends (declined or deferred: it forgets itself, rt.declined); at
+    ;; once if that happened as it was spawned.
     val task Offer (k) {
         val id = vector.remove(S.avail, k)
         val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, dest=(Ms@id).dest || S.planet, marks=data.copy((Ms@id).marks)])
         val T = (Ms@id).task
         val x = vector.insert(live, [m=m])
-        set x.t = spawn @missions T(m)
-        if !x.t.pub {
-            await <x.t || :offered [m]>
-        }
+        val t = spawn @missions T(m)
+        set x.t = t
+        await @t :active
     }
 
     ;; The frames after each command (:settle), until one offers nothing.
