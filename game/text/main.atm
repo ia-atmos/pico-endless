@@ -136,9 +136,8 @@ task Game (S) {
         val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, dest=(Ms@id).dest || S.planet, marks=data.copy((Ms@id).marks)])
         val T = (Ms@id).task
         val x = vector.insert(live, [m=m])
-        val t = spawn @missions T(m)
-        set x.t = t
-        await @t :active
+        set x.t = spawn @missions T(m)
+        await @(x.t) :active
     }
 
     ;; The frames after each command (:settle), until one offers nothing.

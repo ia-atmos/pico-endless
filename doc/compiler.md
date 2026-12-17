@@ -87,16 +87,15 @@ or past it (accepted as it was spawned), and gives the value of an
 ended task (declined or deferred, it returns before the label):
 
 ```
-val t = spawn @missions T(m)
-set x.t = t
-await @t :active
+set x.t = spawn @missions T(m)
+await @(x.t) :active
 ```
 
 Two offers open at once do not wake each other: each awaits its own
 task. Before, a flag in `pub` and an event `:offered [m]` sent to `@2`
 (750af75), and first an `:offered` in a `par :any` (5afe2da).
-`@x.t` is not a place for `await` (`expected tag after the place`), so
-the task goes through a local.
+A field is a place in parentheses: `@(x.t)` (`@x.t` reads as `@x`
+and a tag, `expected tag after the place`).
 
 ### Small ones
 
