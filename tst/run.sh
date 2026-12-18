@@ -14,7 +14,7 @@ ROOT=$(cd .. && pwd)
 . tools/env.sh
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-MS="Pact Recon 0|Pact Recon 1|Pact Recon 2|Pact Recon 3|Pact Questioning|FW Katya 1|FW Katya 1B|FW Katya Alt 2|FW Katya 2|FW Katya 2B|FW Katya 2C|FW Katya 3|FW Katya 4|FW Katya 5|FW Katya 5B|FW Katya 5C|FW Katya 6|FW Katya 6B|FW Katya 6C|FW Katya 7|FW Katya 7B|FW Katya 7C|FW Commitment|Rescue Katya 1|Rescue Katya 2"
+MS="Pact Recon 0|Pact Recon 1|Pact Recon 2|Pact Recon 3|Pact Questioning|FW Katya 1|FW Katya 1B|FW Katya Alt 2|FW Katya 2|FW Katya 2B|FW Katya 2C|FW Katya 3|FW Katya 4|FW Katya 5|FW Katya 5B|FW Katya 5C|FW Katya 6|FW Katya 6B|FW Katya 6C|FW Katya 7|FW Katya 7B|FW Katya 7C|FW Commitment|Rescue Katya 1|Rescue Katya 2|FW Recon 0"
 ORACLE=tools/bench/official/textgame
 
 IFS='|'

@@ -35,7 +35,7 @@ for n in everything:
     if n.toks[0] == "phrase" and len(n.toks) == 2:
         phrases.setdefault(n.toks[1], []).append(n)
     if n.toks[0] == "system" and n.toks[1] not in systems:
-        sy = systems[n.toks[1]] = dict(name=n.toks[1], gov="Uninhabited", attrs=[], objs=[])
+        sy = systems[n.toks[1]] = dict(name=n.toks[1], gov="Uninhabited", attrs=[], objs=[], links=[])
         def objects(node):
             for k in node.kids:
                 if k.toks[0] == "object":
@@ -48,6 +48,9 @@ for n in everything:
                 sy["gov"] = k.toks[1]
             if k.toks[0] == "attributes":
                 sy["attrs"] += k.toks[1:]
+            # Hyperspace links (System::Load): the jumps of DistanceMap.
+            if k.toks[0] == "link" and len(k.toks) == 2 and k.toks[1] != n.toks[1]:
+                sy["links"].append(k.toks[1])
     if n.toks[0] == "planet" and n.toks[1] not in planets:
         pl = planets[n.toks[1]] = dict(name=n.toks[1], gov=None, attrs=[], security=0.25, served=False,
                                        land=0)
@@ -122,7 +125,9 @@ def write_world():
                        "true" if fine else "false", p["security"]))
         f.write("    ],\n    systems = [\n")
         for n in sorted(systems):
-            f.write("        s_%s = [name=%s, gov=:g_%s],\n" % (key(n), s(n), key(systems[n]["gov"])))
+            ls = ", ".join(":s_" + key(l) for l in systems[n]["links"] if l in systems)
+            f.write("        s_%s = [name=%s, gov=:g_%s, links=&[%s]],\n"
+                    % (key(n), s(n), key(systems[n]["gov"]), ls))
         f.write("    ],\n]\n")
 
 # ---------------------------------------------------------------- events
@@ -277,6 +282,11 @@ def source(m, nodes):
             e = "rt.isin(p.sys, &[%s])" % ", ".join(system(n, a) for a in t[1:])
         elif t[0] == "planet":
             e = "rt.isin(p.id, &[%s])" % ", ".join(planet(n, a) for a in t[1:])
+        elif t[0] == "near" and len(t) in (3, 4) and not n.kids:
+            # Jumps from the center, by the hyperspace links, at least the
+            # minimum (0 by default) and at most the maximum (LocationFilter).
+            lo, hi = (0, t[2]) if len(t) == 3 else (t[2], t[3])
+            e = "rt.near(%s, p.sys, %s, %s)" % (system(n, t[1]), lo, hi)
         else:
             die(n, "unknown filter")
         out.append("!" + e if neg else e)
@@ -317,8 +327,9 @@ def effects(m, nodes):
             if (t[1], t[2]) in special:
                 die(n, "a second log of the same heading")
             special[(t[1], t[2])] = "rt.logx(m, %s, %s, %s)" % (s(t[1]), s(t[2]), s(t[3]))
-        elif t[0] == "payment" and len(t) == 2:
-            pay.append("rt.pay(%s)" % t[1])
+        elif t[0] == "payment" and len(t) <= 3:
+            # Of the mission as it was offered (GameAction::Instantiate).
+            pay.append("rt.pay(m.pay)")
         elif t[0] == "event" and len(t) in (2, 3):
             # One day by default; GameAction::Instantiate draws the day of a
             # range, here of one day only.
@@ -419,7 +430,7 @@ def mission(node):
     name = node.toks[1]
     m = dict(key=key(name), name=name, where=":spaceport", minor=False, src=[], dest=None,
              wps=[], marks=[], offer=[], complete=[], fail=[], on={}, enter=[], pay=lambda t: t,
-             passengers=0, cargo=0, blocked=None, clearance=False, subs=[], outfits=[])
+             passengers=0, cargo=0, repeat=1, blocked=None, clearance=False, subs=[], outfits=[])
     for n in node.kids:
         t = n.toks
         if t == ["minor"]:
@@ -446,6 +457,9 @@ def mission(node):
             m["complete"] = n.kids
         elif t == ["to", "fail"]:
             m["fail"] = n.kids
+        elif t[0] == "repeat" and len(t) <= 2:
+            # 0, with no number: with no limit (Mission::Load).
+            m["repeat"] = int(t[1]) if len(t) == 2 else 0
         elif t[0] == "passengers" and len(t) == 2:
             m["passengers"] = int(t[1])
         elif t[0] == "cargo" and len(t) == 3 and t[2].isdigit():
@@ -482,9 +496,22 @@ def mission(node):
     # With no destination, the mission ends where it was offered
     # (Mission::Instantiate): m.dest is set by who offers it.
     done = m["on"].get("complete")
+    # The payment of `on complete` (GameAction::Load): a sum, and 150 or a
+    # multiplier for each jump and ton (a passenger is 10); the other
+    # actions pay no more.
     pays = [k for k in (done.kids if done else []) if k.toks[0] == "payment"]
+    m["payment"] = (0, 0)
     if pays:
-        m["pay"] = lambda t: t.replace("<payment>", credits(int(pays[0].toks[1])))
+        t = pays[0].toks
+        m["payment"] = (int(t[1]) if len(t) > 1 else 0, 150 if len(t) == 1 else int(t[2]) if len(t) == 3 else 0)
+    if m["payment"][1] == 0 and m["payment"][0]:
+        m["pay"] = lambda t: t.replace("<payment>", credits(m["payment"][0]))
+    if m["payment"][1] and m["wps"]:
+        die(pays[0], "a payment by jumps with waypoints (Mission::CalculateJumps)")
+    for a in m["on"].values():
+        for k in a.kids:
+            if k.toks[0] == "payment" and a is not done:
+                die(k, "a payment out of `on complete`")
     # An outfit that `on complete` takes must be in the cargo or the fleet
     # (GameAction::CanBeDone): the port has none, the mission does not end.
     done = m["on"].get("complete")
@@ -629,16 +656,17 @@ def info(m):
     # Mission::CanOffer: the source, `to offer`, then `repeat` (1 by default).
     can = " && ".join(m["src"] + [cond(m["offer"])]
                       + (["!(%s)" % cond(m["fail"])] if m["fail"] else [])
-                      + ["rt.get(:c_%s) < 1" % key(m["name"] + ": offered")])
+                      + (["rt.get(:c_%s) < %d" % (key(m["name"] + ": offered"), m["repeat"])]
+                         if m["repeat"] else []))
     return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s,\n"
             "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n"
-            "        passengers=%d, cargo=%d, blocked=%s, clearance=%s,\n"
+            "        passengers=%d, cargo=%d, payment=&[%d, %d], blocked=%s, clearance=%s,\n"
             "        subs=\\() { %s },\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
                "true" if m["minor"] else "false", m["dest"][0] if m["dest"] else "nil",
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
                ", ".join(str(d) for d in draws(m)), m["passengers"], m["cargo"],
-               s(m["blocked"]) if m["blocked"] else "nil", "true" if m["clearance"] else "false",
+               m["payment"][0], m["payment"][1], s(m["blocked"]) if m["blocked"] else "nil", "true" if m["clearance"] else "false",
                subs(m), can))
 
 def main():

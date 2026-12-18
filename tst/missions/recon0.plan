@@ -1,0 +1,24 @@
+# start: commit.txt
+seed 1
+depart
+land Zug
+depart
+jump Zubenelgenubi
+jump Sabik
+land Longjump
+spaceport
+depart
+jump Aldhibain
+jump Sabik
+jump Aldhibain
+jump Sabik
+land Longjump
+cond event: initial deployment 4
+spaceport
+choose 1
+cond FW Recon 0: active
+reload
+depart
+jump Aldhibain
+land Glaze
+cond FW Recon 0: done

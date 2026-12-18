@@ -43,6 +43,14 @@ Left out of the port, and not reached by the tests:
 - `on abort`: no command aborts a mission; the action only draws, as
   the game draws for it when it creates the mission.
 - `autosave`: no save of its own.
+- A mission that repeats (`repeat`) is not unique: the game puts it at
+  the end of the list of missions (a unique one at the front), and
+  shows its `on visit` once for all the missions at that planet. The
+  port keeps the missions in the order they were accepted and shows each
+  visit; no test has two missions that end, or are visited, at the same
+  landing.
+- Distances (`near`, a payment by jumps) are along the hyperspace links
+  of the data: an event that links or unlinks systems fails.
 - `substitutions` are chosen when the offer opens; the game chooses them
   when it creates the mission, at the landing, before the frames.
 

@@ -75,7 +75,72 @@ func sub (m, text) {
     set t = replace(t, "<system>", sys)
     set t = replace(t, "<waypoints>", list(I.wps))
     set t = replace(t, "<marks>", list(I.marks))
+    if m.pay != 0 {
+        set t = replace(t, "<payment>", credits(m.pay))
+    }
     t
+}
+
+;; Format::CreditString: "1 credit", else the number with commas.
+func credits (n) {
+    if n == 1 {
+        return "1 credit"
+    }
+    val d = to.string(n)
+    val out = data.copy("")
+    loop i, _ in d {
+        if i > 0 && mod(#d - i, 3) == 0 {
+            set out ++= ","
+        }
+        set out ++= d@(i, i+1)
+    }
+    out ++ " credits"
+}
+
+;; DISTANCES (DistanceMap, with no ship or player): jumps along the
+;; hyperspace links, from a to b, or -1 past the maximum.
+func jumps (a, b, max) {
+    val W = _G.W
+    val seen = []
+    set seen@a = true
+    var now = [a]
+    var d = 0
+    loop {
+        until d > max, -1
+        loop _, x in now {
+            if x == b {
+                return d
+            }
+        }
+        val next = []
+        loop _, x in now {
+            loop _, y in (W.systems@x).links {
+                if seen@y == nil {
+                    set seen@y = true
+                    vector.insert(next, y)
+                }
+            }
+        }
+        set now = next
+        set d += 1
+    }
+}
+
+;; `near <center> <min> <max>` (LocationFilter::Matches).
+func near (c, sy, lo, hi) {
+    val d = jumps(c, sy, hi)
+    (d != -1) && (d >= lo)
+}
+
+;; The payment of a new mission (Mission::Instantiate, CalculateJumps): a
+;; sum, and per jump and ton, from where it is offered to its destination.
+func payment (I, from, dest) {
+    val sum, per = (I.payment@0, I.payment@1)
+    if per == 0 {
+        return sum
+    }
+    val j = jumps(from, (_G.W.planets@dest).sys, 1000000)
+    sum + ((j + 1) * (I.cargo + 10 * I.passengers) * per)
 }
 
 ;; CONDITIONS
@@ -375,7 +440,7 @@ func completed (m) {
 }
 
 [
-    key=key, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
+    key=key, near=near, payment=payment, credits=credits, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,

@@ -32,8 +32,12 @@ M0 to M6; the documents of `doc/`.
   NPCs). FW Commitment, Rescue Katya 1 and 2, from a save on Zug in
   September 3014 (`chosen sides`, which fails FW Commitment at a load;
   "capture of Kornephoros"; a conversation that ends in `launch`). Not
-  converted: FW Katya Failed (invisible, non-blocking, `fail`). Next:
-  the FW Recon and Escort missions, Defend Sabik (NPCs: flight).
+  converted: FW Katya Failed (invisible, non-blocking, `fail`). FW
+  Recon 0, from the save on Zug, after "initial deployment 4" (source
+  `near`, by the hyperspace links; `repeat`; a payment by jumps and
+  passengers; accepted and reloaded, or declined). Next: FW Recon 1 to
+  3, the Escort missions, Defend Sabik (NPCs: flight; the table and the
+  skeleton wait for the author).
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
   the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,
