@@ -60,7 +60,7 @@ par :any {
 A converter writes the indexes without error. By hand, a new branch
 before this one changes them all, and a wrong index is a jump to another
 place, with no error. A way to ask "the path of here" would remove both
-the indexes and the `set`s. Status: done, `data.path(t)` (lang 37b2f68);
+the indexes and the `set`s. Status: done, `data.path(t)` (lang 37b2f68), now `data.at(t)` (lang c2146385);
 the port reads the paths at each save, and writes no `set` of a path.
 
 ### G2. The path must be set before anything that others react to

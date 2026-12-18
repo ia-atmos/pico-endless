@@ -29,8 +29,8 @@ task M_x (m) {
         ::wps::                 ;; while systems are left to visit,
         par :any {              ;; a landing at the destination is a visit
             ::all::
-            par :all { await :enter &[A] ; ::d:: }
-                with { await :enter &[B] ; ::d:: }
+            par :all { await :enter &[A] ; ::w0:: }
+                with { await :enter &[B] ; ::w1:: }
         } with {
             loop { await :land &[dest] ; <on visit> }
         }
@@ -39,7 +39,7 @@ task M_x (m) {
         <on complete>
     } with {
         ::ent::                 ;; each `on enter` happens once
-        par { await :enter &[C] ; <...> ; ::d:: }
+        par { await :enter &[C] ; <...> ; ::e0:: }
             with { await :never }
     }
 }
@@ -49,18 +49,20 @@ What the official game keeps in fields (`waypoints`, `visitedWaypoints`,
 `didEnter`, the list that holds the mission) is here the position in the
 task. A saved game is the table `S` of `main.atm`, written by
 `data.dump`; at each save, each mission takes the path of its task,
-`data.path(t)`, which is where the task is from the last label that each
+`data.at(t)`, which is where the task is from the last label that each
 of its trails passed:
 
 ```
 missions=[[id=:m_pact_recon_0, origin=:p_zug, marks=[],
-           at=:active [:wps [:all [:d, :d, true, true], true]]]]
+           at=[::active::, [[::wps::, [[::all::, [::w0::, ::w1::, true, true]], true]]]]]]
 ```
 
 The game only saves when landed, so `main.atm` itself, saved the same way,
-resumes at one of two points: on the planet, `:play [:landed [true]]`,
-or in its spaceport,
-`:play [:landed [:port]]`.
+resumes at one of two points: on the planet,
+`[::play::, [[::landed::, [true]]]]`, or in its spaceport,
+`[::play::, [[::landed::, [::port::]]]]`. Labels are goto tags, unique
+in a task: one per waypoint (`::w0::`...) and per `on enter`
+(`::e0::`...).
 
 ## Commands of a script
 

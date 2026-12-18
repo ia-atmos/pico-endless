@@ -28,10 +28,10 @@ func fresh () {
     data.load(io.read(f, :all))
 }
 
-;; A save takes where each task is (data.path): the game, and each
+;; A save takes where each task is (data.at): the game, and each
 ;; mission (Game, on :save).
 func save (S, game) {
-    set S.at = data.path(game)
+    set S.at = data.at(game)
     emit :save
     pin f = io.open(FILE, "w")
     io.write(f, data.dump(S))
@@ -56,13 +56,13 @@ task Game (S) {
     pin missions = tasks()
 
     ;; Each mission and its task. A save (:save) takes where each task is
-    ;; (data.path), into the mission.
+    ;; (data.at), into the mission.
     pin live = []
     spawn {
         loop {
             await :save
             loop _, x in live {
-                set x.m.at = data.path(x.t)
+                set x.m.at = data.at(x.t)
             }
         }
     }
@@ -140,7 +140,7 @@ task Game (S) {
         val T = (Ms@id).task
         val x = vector.insert(live, [m=m])
         set x.t = spawn @missions T(m)
-        await @(x.t) :active
+        await @(x.t) ::active::
     }
 
     ;; The frames after each command (:settle), until one offers nothing.

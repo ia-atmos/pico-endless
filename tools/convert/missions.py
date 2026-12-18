@@ -5,7 +5,7 @@
 
 A mission becomes one task: its life is the sequence of the task, and the
 point where a saved game resumes it is a path for `goto`, kept in its
-record (`m.at`) when the game is saved: `data.path` of the task. A
+record (`m.at`) when the game is saved: `data.at` of the task. A
 conversation becomes a task too, its labels as labels.
 What the converter does not know is an error, never skipped in silence;
 what it drops on purpose is listed in the output.
@@ -369,7 +369,7 @@ def conversation(m, node, convs):
     def jump(k):
         t = k.toks
         if t[0] == "goto" and len(t) == 2:
-            return "goto :l_" + key(t[1])
+            return "goto ::l_%s::" % key(t[1])
         if t[0] in ENDS and len(t) == 1:
             return "return :" + t[0]
         die(k, "unknown end of a conversation node")
@@ -395,8 +395,8 @@ def conversation(m, node, convs):
             else:
                 L.append("await :choice")
         elif t[0] == "branch" and len(t) in (2, 3):
-            other = " else { goto :l_%s }" % key(t[2]) if len(t) == 3 else ""
-            L.append("if %s { goto :l_%s }%s" % (cond(n.kids), key(t[1]), other))
+            other = " else { goto ::l_%s:: }" % key(t[2]) if len(t) == 3 else ""
+            L.append("if %s { goto ::l_%s:: }%s" % (cond(n.kids), key(t[1]), other))
         elif t[0] == "action" and len(t) == 1:
             L += effects(m, n.kids)
         elif t[0] == "scene" and len(t) == 2:
@@ -570,7 +570,7 @@ def task(m, convs):
     if "accept" in m["on"]:
         L += action(m, m["on"]["accept"], convs)
     # The end of the offer, accepted: who offers awaits this label at the
-    # task (`await @t :active`); declined, the task ends, after all labels.
+    # task (`await @t ::active::`); declined, the task ends, after all labels.
     L += ["::active::", "par :any {"]
     B = []
     if m["fail"]:
@@ -586,7 +586,7 @@ def task(m, convs):
         B += ["::wps::", "par :any {", "    ::all::", "    par :all {"]
         for i, (sy, _) in enumerate(m["wps"]):
             B += ["        await :enter &[%s]" % sy,
-                  "        ::d::",
+                  "        ::w%d::" % i,
                   "    } with {"]
         B[-1] = "    }"
         # A landing of a load (`:land [p, true]`) is not a visit
@@ -612,7 +612,7 @@ def task(m, convs):
         for i, (sy, node) in enumerate(m["enter"]):
             L += ["        await :enter &[%s]" % sy]
             L += ["        " + l for l in action(m, node, convs)]
-            L += ["        ::d::", "    } with {"]
+            L += ["        ::e%d::" % i, "    } with {"]
         L += ["        await :never", "    }"]
     L.append("}")
     return "task M_%s (m) {\n%s\n}\n" % (m["key"], "\n".join("    " + l for l in L))

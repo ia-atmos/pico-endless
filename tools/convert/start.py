@@ -63,7 +63,7 @@ events.sort(key=lambda e: e[0])
 print("[" + ", ".join([
     "first=%s, last=%s, ship=%s" % (s(S["first"]), s(S["last"]), s(S["ship"])),
     "day=%d, credits=%d" % (S["day"], S["credits"]),
-    "at=:play [:landed], planet=%s, system=%s" % (S["planet"], S["system"]),
+    "at=[::play::, [::landed::]], planet=%s, system=%s" % (S["planet"], S["system"]),
     "cond=[%s]" % ", ".join(cond),
     "events=[%s]" % ", ".join("[day=%d, e=:%s]" % e for e in events),
     "changes=[%s]" % ", ".join(changes),
