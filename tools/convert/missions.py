@@ -548,10 +548,10 @@ def task(m, convs):
         L += ["    val end = await c",
               "    match end {",
               "        :accept  => nil",
-              "        :launch  => rt.launch()",
+              "        :launch  => emit @pub :launch",
               "        :defer   => return rt.deferred(m)",
-              "        :depart  => { rt.launch() ; return rt.deferred(m) }",
-              "        :flee    => rt.launch()",
+              "        :depart  => { emit @pub :launch ; return rt.deferred(m) }",
+              "        :flee    => emit @pub :launch",
               "        else     => nil", "    }",
               "    if end != :accept && end != :launch {",
               "        " + "\n    ".join(declined("        ")), "    }", "}"]

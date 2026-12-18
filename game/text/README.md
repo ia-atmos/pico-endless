@@ -59,8 +59,9 @@ missions=[[id=:m_pact_recon_0, origin=:p_zug, marks=[],
 
 The game only saves when landed, so `main.atm` itself, saved the same way,
 resumes at one of two points: on the planet,
-`[::play::, [[::landed::, [true]]]]`, or in its spaceport,
-`[::play::, [[::landed::, [::port::]]]]`. Labels are goto tags, unique
+`[::play::, [[::landed::, [[::ashore::, [true, true]]]]]]`, or in its
+spaceport, `[::play::, [[::landed::, [[::ashore::, [::port::, true]]]]]]`
+(a start save has `[::play::, [::landed::]]`). Labels are goto tags, unique
 in a task: one per waypoint (`::w0::`...) and per `on enter`
 (`::e0::`...).
 
@@ -77,8 +78,10 @@ the conditions, the events to come and those that happened). The tests
 start landed on Zug, `tst/missions/start.txt`, or on a plan's
 `# start: <save>`.
 
-A conversation that ends in `launch` takes off after the frames, as the
-game does; a load lands again, so the missions fail or end there.
+A conversation that ends in `launch` (or `flee`, `depart`) emits
+`:launch` on its mission; the Game, landed, awaits it in the pool and
+goes to `::launching::`: the landing missions that remain are offered,
+then it takes off, as the game does; a load lands again, so the missions fail or end there.
 
 ## Events
 

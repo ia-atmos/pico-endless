@@ -111,10 +111,6 @@ task Game (S) {
     ;; SpaceportPanel::Step): the mission it offers, or nil, after the
     ;; draws of PlayerInfo::HandleBlockedMissions.
     val func frame (place) {
-        ;; To launch (PlanetPanel::TakeOffIfReady): the landing missions only.
-        if S.launch {
-            return offerable(:landing)
-        }
         val k = ifs {
             place == :landing => offerable(:landing)
             else => offerable(:spaceport) || offerable(:landing)
@@ -191,17 +187,32 @@ task Game (S) {
 
         ;; LANDED: the only place where a game is saved. The planet, then
         ;; maybe its spaceport, until the take-off.
+        ;; A conversation that ends in a launch (launch, flee, depart)
+        ;; leaves the planet: the landing missions that remain are
+        ;; offered, one a frame, then the take-off
+        ;; (PlanetPanel::TakeOffIfReady).
         ::landed::
         watching :cmd.depart {
-            watching :cmd.spaceport {
-                await Place(:landing)
+            ::ashore::
+            par :any {
+                watching :cmd.spaceport {
+                    await Place(:landing)
+                }
+                ::port::
+                await Place(:spaceport)
+            } with {
+                await :any @missions :launch
             }
-            ::port::
-            await Place(:spaceport)
+            ::launching::
+            loop {
+                await :settle
+                val k = offerable(:landing)
+                until k == nil
+                await Offer(k)
+            }
         }
         vector.clear(S.avail)
         set S.planet = nil              ;; in flight: no `flagship planet`
-        set S.launch = nil
         day()
         print("== departed")
     }
@@ -249,11 +260,6 @@ loop {
                     else          => throw :error, "unknown command"
                 }
                 emit :settle
-                ;; The landing offered nothing more: the take-off a
-                ;; conversation asked for (PlanetPanel::TakeOffIfReady).
-                if S.launch {
-                    emit :cmd.depart
-                }
             }
         }
     }

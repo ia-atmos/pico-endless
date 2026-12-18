@@ -34,9 +34,6 @@ M0 to M6; the documents of `doc/`.
   "capture of Kornephoros"; a conversation that ends in `launch`). Not
   converted: FW Katya Failed (invisible, non-blocking, `fail`). Next:
   the FW Recon and Escort missions, Defend Sabik (NPCs: flight).
-- #29 `S.launch`: a flag that a conversation ending in `launch` sets and
-  the command loop reads, to take off after the frames. Question for
-  the author: an event the Game awaits instead.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
   the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,
@@ -57,6 +54,11 @@ M0 to M6; the documents of `doc/`.
 
 ## Done
 
+- #29 No `S.launch`: a conversation that ends in a launch emits
+  `:launch` on its mission; the Game, landed, awaits it in the pool and
+  goes to `::launching::`, where the landing missions that remain are
+  offered before the take-off. Table and skeleton reviewed by the author
+  (2026-12-18).
 - #25 G1 to G3 of `doc/compiler.md`: `data.path` (lang 37b2f68) and the
   end of an offer by `await @t :active` (lang a18129be), both in the
   port.
