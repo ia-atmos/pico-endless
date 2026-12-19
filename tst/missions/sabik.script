@@ -1,0 +1,69 @@
+seed 2
+depart
+land Zug
+cond FW Commitment: active
+depart
+jump Hadar
+jump Izar
+jump Acrux
+jump Minkar
+jump Spica
+jump Gamma Corvi
+land Bourne
+choose 2
+cond Rescue Katya 1: offered
+depart
+land Bourne
+choose 1
+choose 2
+cond chosen sides
+cond event: capture of Kornephoros
+cond FW Commitment: active
+reload
+cond FW Commitment: active
+depart
+jump Spica
+jump Minkar
+jump Acrux
+jump Izar
+jump Hadar
+jump Zubeneschamali
+jump Zubenelgenubi
+jump Sabik
+jump Kornephoros
+land Clink
+cond event: capture of Kornephoros
+choose 3
+jump Sabik
+land Longjump
+cond Rescue Katya 2: done
+cond FW Commitment: failed
+choose 1
+choose 1
+cond Defend Sabik: active
+cond salary: Free Worlds
+cond reputation: Republic
+cond license: Militia
+ships
+cond credits
+land Longjump
+depart
+jump Zubenelgenubi
+jump Sabik
+cond credits
+destroy R.N.S. Denali
+destroy R.N.S. Olympus
+destroy R.N.S. Antero
+destroy R.N.S. Chongtar
+destroy Delta Five
+destroy Beta Twelve
+destroy Orange Five
+destroy Alpha Two
+land Longjump
+cond Defend Sabik: active
+reload
+depart
+destroy R.N.S. Ararat
+land Longjump
+cond Defend Sabik: done
+cond credits

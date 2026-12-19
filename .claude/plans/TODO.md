@@ -60,7 +60,13 @@ M0 to M6; the documents of `doc/`.
   fleets: a branch for each ship they may have, 6; destroyed, landed,
   reloaded, completed). Labels before the levels of the NPC branches,
   for a save in the middle (recon2 now reloads between the scans).
-  Next: Defend Sabik; then the Escort missions (`accompany`, `save`, entering ships; flight is
+  Defend Sabik, after rescue (two events in an action, with the same
+  days and different things to change; salaries paid each day; `credits`
+  as a condition; `evade` counts the ships destroyed, disabled or
+  derelict, from what the player did to each, `x.acts`): sabik, 1648
+  draws equal. The prologue but the Escort missions is done. Next: the
+  Escort missions (`accompany`, `save`: the ships go with the player,
+  flight, #28) (`accompany`, `save`, entering ships; flight is
   #28). Table and skeleton: `doc/npc-labels.md`.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and

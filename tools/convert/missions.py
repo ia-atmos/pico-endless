@@ -143,7 +143,11 @@ def write_world():
         for g in sorted(reps):
             if reps[g]:
                 f.write("        c_%s=%d,\n" % (key("reputation: " + g), reps[g]))
-        f.write("    ],\n    systems = [\n")
+        # The salaries that the player may receive, one a government
+        # (Account: "salary: <name>", paid each day, PlayerInfo::DoAccounting).
+        govs = sorted({g.toks[1] for g in everything if g.toks[0] == "government" and len(g.toks) == 2})
+        f.write("    ],\n    salaries = &[%s],\n" % ", ".join(":c_" + key("salary: " + g) for g in govs))
+        f.write("    systems = [\n")
         for n in sorted(systems):
             ls = ", ".join(":s_" + key(l) for l in systems[n]["links"] if l in systems)
             f.write("        s_%s = [name=%s, gov=:g_%s, links=&[%s]],\n"
@@ -360,6 +364,8 @@ def effects(m, nodes):
             # One day by default; GameAction::Instantiate draws the day of a
             # range, here of one day only.
             ev.append("rt.event(:e_%s, %s)" % (key(t[1]), t[2] if len(t) == 3 else 1))
+        elif t[0] == "credits" or t[1:2] and t[0] == "set" and t[1] == "credits":
+            die(n, "the credits changed as a condition")
         elif t[0] == "set" and len(t) == 2:
             cnd.append("rt.set(:c_%s, 1)" % key(t[1]))
         elif t[0] == "clear" and len(t) == 2:
@@ -663,7 +669,20 @@ def draws(m):
     def act(n):
         evs = [k for k in n.kids if k.toks[0] == "event"]
         if len(evs) > 1:
-            die(n, "more than one event in an action (their order is of pointers)")
+            # Their order is of pointers (a map in GameAction): the same
+            # days, so the same draws, and changes to different things,
+            # with no draw, so that either order gives the same world.
+            if len({tuple(k.toks[2:]) for k in evs}) > 1:
+                die(n, "events with different days in an action (their order is of pointers)")
+            seen = set()
+            for k in evs:
+                e = next((x for x in everything if x.toks == ["event", k.toks[1]]), None) \
+                    or die(k, "unknown event")
+                ch, _ = event_changes(e)
+                ts = {", ".join(c.split(", ")[:2]) for c in ch} | {"event: " + k.toks[1]}
+                if seen & ts or any(t.startswith("[:draw") for t in ts):
+                    die(n, "events in an action that change the same thing or draw (their order is of pointers)")
+                seen |= ts
         out.extend(1 for _ in evs)
         for k in n.kids:
             if k.toks[0] == "dialog":

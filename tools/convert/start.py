@@ -42,6 +42,11 @@ for n in read(sys.argv[1]):
             attrs.get("bunks", 0), crew, attrs.get("required crew", 0), attrs.get("cargo space", 0))
     elif t[0] == "account":
         S["credits"] = int(next(k.toks[1] for k in n.kids if k.toks[0] == "credits"))
+        # The salaries received, the conditions "salary: <name>" (Account).
+        for k in n.kids:
+            if k.toks[0] == "salaries income":
+                for g in k.kids:
+                    cond.append("c_%s=%d" % (key("salary: " + g.toks[0]), int(g.toks[1])))
     elif t[0] == "conditions":
         for k in n.kids:
             cond.append("c_%s=%s" % (key(k.toks[0]), k.toks[1] if len(k.toks) > 1 else 1))

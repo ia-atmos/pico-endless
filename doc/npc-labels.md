@@ -83,8 +83,11 @@ variants), the branches go up to the most ships that its fleets may place
 labels stay those of the code, and a save keeps them.
 
 An NPC with `evade` and no action has no branch: its test is data
-(`rt.away(m, n)`: no ship of it in `S.system`), read where the landing is
-received, as `to complete` is.
+(`rt.away(m, n)`: no ship of it in `S.system` that can follow), read
+where the landing is received, as `to complete` is. What the player did to
+each ship is data of the ship, as the game saves it (`x.acts`, its
+`shipEvents`): destroyed or captured, it no longer counts; disabled, or
+derelict and not assisted, it cannot follow.
 
 The record of the mission keeps its ships: `m.npcs = [[ships=[[name=...,
 sys=...], ...]], ...]`, drawn when the mission is created (`S.avail`) and

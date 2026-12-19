@@ -35,6 +35,11 @@ rating (PlayerInfo::HandleEvent, by the cost of the ship); a ship
 destroyed before its objective (scan, board...) does not fail the
 mission (NPC::HasFailed).
 
+Salaries (`"salary: <government>"`, a save's `salaries income`) are
+paid each day after its events (PlayerInfo::DoAccounting); the other
+accounts (crew, maintenance, mortgages) are not in the port, and are 0
+for the ships of the tests. `credits` as a condition reads the account.
+
 A reputation is only the condition `reputation: <government>`: from the
 government's `player reputation`, or a save's `reputation with`, changed
 by the actions (`<?=`, `>?=`). In the oracle too nothing else reads it:

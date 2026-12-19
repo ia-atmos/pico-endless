@@ -146,6 +146,10 @@ func payment (I, from, dest) {
 ;; CONDITIONS
 
 func get (c) {
+    ;; "credits": the account (PlayerInfo, ProvideNamed).
+    if c == :c_credits {
+        return _G.S.credits
+    }
     _G.S.cond@c || _G.W.reps@c || 0
 }
 func landed (p) {
@@ -570,7 +574,7 @@ func fleet (F, sy, ships, periods) {
     loop _, md in v {
         val M = Sh.models@md
         val ph = if M.carried && F.fighters => F.fighters => F.names
-        vector.insert(placed, [name=(if ph => phrase(ph) => ""), model=md, sys=sy])
+        vector.insert(placed, [name=(if ph => phrase(ph) => ""), model=md, sys=sy, acts=[]])
     }
     loop _, x in placed {
         int(65536)
@@ -613,7 +617,7 @@ func npcs (I, from, into) {
         }
         val ships, periods = ([], [])
         loop _, x in N.ships {
-            vector.insert(ships, [name=x.name, model=x.model, sys=sy])
+            vector.insert(ships, [name=x.name, model=x.model, sys=sy, acts=[]])
             vector.insert(periods, 240)
         }
         loop _, f in N.fleets {
@@ -638,15 +642,22 @@ func npcs (I, from, into) {
 ;; `evade`: no ship of the NPC where the player is (NPC::HasSucceeded).
 func away (m, n) {
     val N = (_G.Ms@(m.id)).npcs@n
-    if N.derelict {
-        return true
-    }
     loop _, x in (m.npcs@n).ships {
-        if x.sys == _G.S.system {
+        ;; Destroyed or captured: no longer counts. Disabled, or derelict
+        ;; and not assisted: it cannot follow.
+        val gone = x.acts@(:destroy) || x.acts@(:capture)
+        val still = x.acts@(:disable) || (N.derelict && !x.acts@(:assist))
+        if !gone && !still && x.sys == _G.S.system {
             return false
         }
     }
     true
+}
+
+;; What the player did to a ship of a mission (NPC::Do: its shipEvents,
+;; saved with it).
+func record (x, act) {
+    set x.acts@act = true
 }
 
 ;; THE LIFE OF A MISSION (the counters of Mission::Do)
@@ -704,7 +715,7 @@ func completed (m) {
 }
 
 [
-    key=key, near=near, away=away, payment=payment, credits=credits, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
+    key=key, near=near, away=away, record=record, payment=payment, credits=credits, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,
