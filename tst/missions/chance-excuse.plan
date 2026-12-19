@@ -1,0 +1,18 @@
+# start: chance.txt
+seed 1
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Aldhibain
+land Glaze
+until Soon after you exit your ship a man: depart; land Glaze; spaceport
+choose 1
+cond FW Escort Second Chance: active
+depart
+jump Sabik
+land Longjump
+choose 2
+choose 1
+cond FW Escort Second Chance: done
+cond assisted free worlds
+cond fw escort: mistrusted

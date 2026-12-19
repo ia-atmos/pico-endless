@@ -1,0 +1,15 @@
+# start: commit.txt
+seed 1
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Aldhibain
+land Glaze
+until As you are walking through the spaceport, a man: depart; land Glaze; spaceport
+choose 3
+choose 2
+choose 2
+cond FW Escort 0: declined
+depart
+land Glaze
+spaceport

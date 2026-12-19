@@ -27,7 +27,7 @@ choose 1
 cond FW Recon 1: active
 ships
 depart
-scan outfits R.N.S. Mafadi
+scan outfits R.N.S. Huangshan
 choose 1
 land Glaze
 cond FW Recon 1: done

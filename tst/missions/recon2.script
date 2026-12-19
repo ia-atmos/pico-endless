@@ -26,7 +26,7 @@ choose 1
 cond FW Recon 1: active
 ships
 depart
-scan outfits R.N.S. Mafadi
+scan outfits R.N.S. Huangshan
 choose 1
 land Glaze
 cond FW Recon 1: done
@@ -42,10 +42,10 @@ jump Holeb
 jump Rutilicus
 jump Menkent
 ships
-scan outfits R.N.S. Ossa
-scan outfits R.N.S. Raleigh
-scan outfits R.N.S. Olympus
-scan outfits R.N.S. Wood
+scan outfits R.N.S. Saramati
+scan outfits R.N.S. Hood
+scan outfits R.N.S. Kinabalu
+scan outfits R.N.S. Manaslu
 land New Austria
 reload
 depart

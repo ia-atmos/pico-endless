@@ -42,8 +42,14 @@ M0 to M6; the documents of `doc/`.
   from saves with a combat rating (`bounty.txt`, `bounty2.txt`): ships by
   name (`ship "Model" "Name"`), a system drawn by `near`, `kill` as
   `destroy`, a dialog phrase of an NPC, `defer`, declined (no dialog).
-  Next: FW Escort 0 and Second Chance, Katya Failed, License Fix, Katya
-  1C, Defend Sabik; then the Escort missions (`accompany`, `save`, entering ships; flight is
+  FW Escort 0 (offered at Glaze, `near "Sabik" 1 100`; accepted and
+  reloaded, or declined after a question) and FW Escort Second Chance
+  (`chance.txt`: "fw intro escort failed"; a completion conversation with
+  actions inside, apologized or mistrusted). Adding them changed the draws
+  of other plans (Escort 0 is minor, and draws `random`): rescue goes with
+  seed 2, so that FW Commitment, minor too, is still the one offered at
+  Zug; recon1 to 3 scan the ships by their new names. Next: Katya Failed,
+  License Fix, Katya 1C, Defend Sabik; then the Escort missions (`accompany`, `save`, entering ships; flight is
   #28). Table and skeleton: `doc/npc-labels.md`.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and

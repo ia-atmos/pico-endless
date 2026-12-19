@@ -1,4 +1,4 @@
-seed 1
+seed 2
 depart
 land Zug
 cond FW Commitment: active
