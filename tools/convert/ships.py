@@ -105,6 +105,11 @@ class Ships:
                "true" if cat in ("Fighter", "Drone") else "false"))
         return "md_" + key(name)
 
+    def display(self, name):
+        """Ship::DisplayModelName: the name of the base model."""
+        n = self.ships[name]
+        return n.toks[1]
+
     # ----------------------------------------------------------- phrases
 
     def phrase(self, name, at):

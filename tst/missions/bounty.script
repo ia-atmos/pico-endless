@@ -1,0 +1,33 @@
+seed 3
+depart
+jump Zubenelgenubi
+jump Sabik
+land Longjump
+spaceport
+depart
+land Longjump
+spaceport
+choose 1
+cond FW Bounty 1: active
+ships
+depart
+land Longjump
+reload
+depart
+jump Kornephoros
+jump Wei
+jump Alioth
+jump Alphecca
+destroy Cluny
+destroy Ferret
+destroy Weasel
+destroy Vixen
+destroy Stoat
+cond FW Bounty 1: active
+destroy Rat
+jump Alioth
+jump Wei
+jump Kornephoros
+jump Sabik
+land Longjump
+cond FW Bounty 1: done

@@ -365,12 +365,15 @@ def effects(m, nodes):
     log += [special[k] for k in sorted(special, key=lambda k: (k[0].encode(), k[1].encode()))]
     return log + pay + ev + cnd
 
-def action(m, n, convs):
+def action(m, n, convs, ui=True):
     """An action that is not the offer, as MissionAction::Do: its dialog or
     conversation opens, its effects happen at once, then the conversation
-    is awaited."""
+    is awaited. With no UI (accept, decline: PlayerInfo::MissionCallback
+    calls Mission::Do with none) only the effects happen."""
     out, conv, rest = [], None, []
     for k in n.kids:
+        if k.toks[0] in ("dialog", "conversation") and not ui:
+            continue
         if k.toks[0] == "dialog":
             out.append("rt.dialog(m, %s)" % s(m["pay"](text_of(k, k.toks[1:]))))
         elif k.toks[0] == "conversation" and len(k.toks) == 1:
@@ -541,7 +544,8 @@ ACTS = {"scan outfits": "scan_outfits", "scan cargo": "scan_cargo", "board": "bo
 def npc(m, node):
     """An NPC block (NPC::Load): its objectives, its fleets, where it is."""
     N = dict(acts=[], evade=False, accompany=False, save=False, fleets=[], sys="nil",
-             entering=False, derelict=False, conv=None, dialog=None, at=node, period="nil")
+             entering=False, derelict=False, conv=None, dialog=None, at=node, period="nil",
+             ships=[], near="nil", draws=[])
     for t in node.toks[1:]:
         if t in ACTS:
             N["acts"].append(ACTS[t])
@@ -563,6 +567,20 @@ def npc(m, node):
             N["derelict"] = "derelict" in ps
         elif t[0] == "system" and len(t) == 2 and not k.kids:
             N["sys"] = ":dest" if t[1] == "destination" else system(k, t[1])
+        elif t[0] == "system" and len(t) == 1:
+            # A location filter (LocationFilter::PickSystem): only `near`.
+            f = k.kids[0].toks if len(k.kids) == 1 else []
+            if not f or f[0] != "near" or len(f) not in (3, 4) or k.kids[0].kids:
+                die(k, "a location filter of an NPC other than near")
+            lo, hi = (0, f[2]) if len(f) == 3 else (f[2], f[3])
+            N["near"] = "[%s, %s, %s]" % (system(k, f[1]), lo, hi)
+        elif t[0] == "ship" and len(t) in (2, 3) and not k.kids:
+            # A ship of GameData (ShipFactory::Load): its given name, or the
+            # name of its model.
+            md = ships.model(t[1], k)
+            N["ships"].append((md, t[2] if len(t) == 3 else ships.display(t[1])))
+            N["one"] = N.get("one", True)
+            N["count"] = N.get("count", 0) + 1
         elif t[0] == "fleet" and k.kids:
             f = ships.fleet(k)
             N["fleets"] += [f] * (int(t[1]) if len(t) == 2 else 1)
@@ -581,6 +599,10 @@ def npc(m, node):
             N["conv"] = k
         elif t[0] == "dialog" and len(t) >= 2 and t[1] != "phrase":
             N["dialog"] = k
+        elif t[0] == "dialog" and len(t) == 3 and not k.kids:
+            # A phrase draws when the NPC is instantiated, after its ships.
+            N["dialog"] = k
+            text_of(k, t[1:], N["draws"])
         else:
             die(k, "unknown part of an NPC")
     # Each ship, each action: a branch of the mission (doc/npc-labels.md),
@@ -590,9 +612,11 @@ def npc(m, node):
     return N
 
 def npc_info(N):
-    return ("[fleets=&[%s], sys=%s, entering=%s, derelict=%s, evade=%s, period=%s]"
-            % (", ".join(N["fleets"]), N["sys"], "true" if N["entering"] else "false",
-               "true" if N["derelict"] else "false", "true" if N["evade"] else "false", N["period"]))
+    return ("[fleets=&[%s], ships=&[%s], sys=%s, near=%s, entering=%s, derelict=%s, evade=%s, period=%s, draws=&[%s]]"
+            % (", ".join(N["fleets"]), ", ".join("[model=:%s, name=%s]" % (md, s(n)) for md, n in N["ships"]),
+               N["sys"], N["near"], "true" if N["entering"] else "false",
+               "true" if N["derelict"] else "false", "true" if N["evade"] else "false", N["period"],
+               ", ".join(map(str, N["draws"]))))
 
 # The order of the actions in Mission::Instantiate: of the enum Trigger.
 TRIGGERS = ["complete", "offer", "accept", "decline", "fail", "abort", "defer",
@@ -639,7 +663,7 @@ def task(m, convs):
     # Declined (Mission::Do(DECLINE)): the counters, then its action.
     dec = ["rt.declined(m)"]
     if "decline" in m["on"]:
-        dec += action(m, m["on"]["decline"], convs) + [":decline"]
+        dec += action(m, m["on"]["decline"], convs, ui=False) + [":decline"]
     def declined(ind):
         if len(dec) == 1:
             return ["return " + dec[0]]
@@ -669,7 +693,7 @@ def task(m, convs):
     n = len(m["wps"])
     L += ["rt.accepted(m)"]
     if "accept" in m["on"]:
-        L += action(m, m["on"]["accept"], convs)
+        L += action(m, m["on"]["accept"], convs, ui=False)
     # The end of the offer, accepted: who offers awaits this label at the
     # task (`await @t ::active::`); declined, the task ends, after all labels.
     L += ["::active:: -> emit", "par :any {"]

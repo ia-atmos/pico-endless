@@ -1,0 +1,14 @@
+seed 3
+depart
+jump Zubenelgenubi
+jump Sabik
+land Longjump
+spaceport
+depart
+land Longjump
+spaceport
+choose 4
+cond FW Bounty 1: declined
+depart
+land Longjump
+spaceport

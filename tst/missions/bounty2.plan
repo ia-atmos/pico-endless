@@ -1,0 +1,44 @@
+# start: bounty2.txt
+seed 1
+depart
+jump Zubenelgenubi
+jump Sabik
+land Longjump
+until A Free Worlds officer waves: depart; land Longjump; spaceport
+choose 3
+cond FW Bounty 2: offered
+until A Free Worlds officer waves: depart; land Longjump; spaceport
+choose 2
+cond FW Bounty 2: active
+ships
+depart
+jump Aldhibain
+jump Dschubba
+jump Lesath
+jump Rastaban
+jump Alpha Arae
+destroy Moonless Night
+jump Eber
+jump Alnasl
+jump Wei
+jump Kornephoros
+jump Sabik
+land Longjump
+cond FW Bounty 2: done
+until Once again, as you are walking: depart; land Longjump; spaceport
+choose 1
+cond FW Bounty 3: active
+ships
+depart
+jump Aldhibain
+jump Dschubba
+jump Lesath
+jump Shaula
+destroy Silverhawk
+jump Lesath
+jump Dschubba
+jump Aldhibain
+jump Sabik
+land Longjump
+cond FW Bounty 3: done
+cond assisted free worlds

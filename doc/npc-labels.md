@@ -23,7 +23,7 @@ One NPC block of a mission, with its ships (`NPC::Do`, `HasSucceeded`,
 
 | from | event | to |
 |---|---|---|
-| (created with the mission, at a landing where it may be offered) | the draws of `NPC::Instantiate`: the fleet, the names, the places, the cargo, the crew | its ships, in their system (data) |
+| (created with the mission, at a landing where it may be offered) | the draws of `NPC::Instantiate`: the system (`near`), the fleet, the names, the places, the cargo, the crew, a dialog phrase; ships by name first, the fleets in front of them | its ships, in their system (data) |
 | a ship, an action to do | `:ship [m, n, s, action]`, one of the actions of the NPC (`scan outfits`, ...) | that action done (`::n<n>s<s>a<i>::`) |
 | every ship, every action done | | the NPC done (`::n<n>::`): its conversation or dialog, once |
 | `evade` | (no event) | done while none of its ships is in the player's system: read at the landing, not a phase |

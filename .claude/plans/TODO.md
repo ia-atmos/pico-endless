@@ -38,8 +38,12 @@ M0 to M6; the documents of `doc/`.
   passengers; accepted and reloaded, or declined). FW Recon 1 to 3B
   (ships of missions, created with the draws of the game, `ships` and
   `scan outfits` in the scripts; an NPC conversation and dialog when its
-  objective is met; `evade`; a reload after the scans). Next: the Escort
-  missions, Defend Sabik (`accompany`, `save`, entering ships; flight is
+  objective is met; `evade`; a reload after the scans). FW Bounty 1 to 3,
+  from saves with a combat rating (`bounty.txt`, `bounty2.txt`): ships by
+  name (`ship "Model" "Name"`), a system drawn by `near`, `kill` as
+  `destroy`, a dialog phrase of an NPC, `defer`, declined (no dialog).
+  Next: FW Escort 0 and Second Chance, Katya Failed, License Fix, Katya
+  1C, Defend Sabik; then the Escort missions (`accompany`, `save`, entering ships; flight is
   #28). Table and skeleton: `doc/npc-labels.md`.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and

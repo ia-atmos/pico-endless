@@ -586,17 +586,36 @@ func fleet (F, sy, ships, periods) {
     }
 }
 
+;; LocationFilter::PickSystem with `near`: one of the systems at lo to hi
+;; jumps from c, in the order of their names (GameData::Systems).
+func pick (c, lo, hi) {
+    val xs = []
+    loop k, _ in _G.W.systems {
+        if near(c, k, lo, hi) {
+            vector.insert(xs, k)
+        }
+    }
+    if #xs > 0 => xs@(int(#xs)) => nil
+}
+
 ;; The NPCs of a new mission (Mission::Instantiate, NPC::Instantiate),
-;; from the system where it is created to the system of its destination.
+;; from the system where it is created to the system of its destination:
+;; its system, its ships by name (ShipFactory), then its fleets in front.
 func npcs (I, from, into) {
     val out = []
     loop _, N in I.npcs {
+        val at = N.near && pick(N.near@0, N.near@1, N.near@2)
         val sy = ifs {
             N.sys == :dest => into
-            N.sys == nil   => from
-            else           => N.sys
+            N.sys != nil   => N.sys
+            at             => at
+            else           => from
         }
         val ships, periods = ([], [])
+        loop _, x in N.ships {
+            vector.insert(ships, [name=x.name, model=x.model, sys=sy])
+            vector.insert(periods, 240)
+        }
         loop _, f in N.fleets {
             fleet(_G.Sh.fleets@f, sy, ships, periods)
         }
@@ -607,6 +626,9 @@ func npcs (I, from, into) {
             } else {
                 place1(sy, !N.derelict, period)
             }
+        }
+        loop _, n in N.draws {
+            int(n)
         }
         vector.insert(out, [ships=ships])
     }
