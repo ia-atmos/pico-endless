@@ -5,7 +5,7 @@
 ;; A script is one command per line, and the output is what the player
 ;; would read. `save` writes the state to $SAVE; `reload` saves, ends every
 ;; task, and starts again from the file, as leaving the game and loading.
-import io, data, to, vector, os, is
+import io, data, to, vector, os
 
 val rt = import "rt.atm"
 set _G.rt = rt
@@ -50,12 +50,12 @@ func ship (S, arg) {
     loop _, a in &[["outfits ", :scan_outfits], ["cargo ", :scan_cargo], ["board ", :board],
                    ["assist ", :assist], ["disable ", :disable], ["destroy ", :destroy]] {
         val n = #(a@0)
-        if #arg > n && is.deep(arg@(0, n), a@0) {
+        if #arg > n && (arg@(0, n) ?? a@0) {
             val name = arg@(n, #arg)
             loop _, m in S.missions {
                 loop i, N in m.npcs {
                     loop j, x in N.ships {
-                        if is.deep(x.name, name) {
+                        if x.name ?? name {
                             rt.record(x, a@1)
                             emit :ship [m.id, i, j, a@1]
                             return nil
