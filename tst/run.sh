@@ -7,7 +7,8 @@
 # finds where the random offers come. The port plays the script, and its
 # transcript must have the sum in <n>.sum; with the oracle built, the
 # script is expanded again and the two transcripts are compared, after
-# the known differences of known.sed.
+# the known differences of known.sed. ATMOS_FLAGS=--debug=asan runs the
+# port with the address sanitizer.
 set -e
 cd "$(dirname "$0")/.."
 ROOT=$(cd .. && pwd)
@@ -33,7 +34,7 @@ for p in tst/missions/*.plan; do
         grep -v '^#' "$p" | python3 "$ORACLE/expand.py" "$st" $MS > "$TMP/$n.script"
         cmp "$TMP/$n.script" "$s" || { echo "FAIL $n: the plan expands to another script"; exit 1; }
     fi
-    START="$TMP/$n.start" SAVE="$TMP/$n.save" "$ATMOS" game/text/main.atm < "$s" > "$TMP/$n.port"
+    START="$TMP/$n.start" SAVE="$TMP/$n.save" "$ATMOS" $ATMOS_FLAGS game/text/main.atm < "$s" > "$TMP/$n.port"
     sum=$(sha256sum < "$TMP/$n.port" | cut -d' ' -f1)
     if [ "$sum" != "$(cat "tst/missions/$n.sum")" ]; then
         echo "FAIL $n: transcript changed ($sum)"; exit 1

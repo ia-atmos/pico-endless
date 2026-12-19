@@ -194,7 +194,7 @@ task Game (S) {
         ;; (PlanetPanel::TakeOffIfReady).
         ::landed::
         watching :cmd.depart {
-            ::ashore::
+            ::ashore::                  ;; a save in the port needs it (data.at)
             par :any {
                 watching :cmd.spaceport {
                     await Place(:landing)
@@ -245,19 +245,20 @@ loop {
         val sp = vector.find(line, " ")
         val cmd = if sp => line@(0, sp) => line
         val arg = if sp => line@(sp+1, #line) => ""
-        match cmd {
-            ("save")   => save(S, game)
-            ("reload") => { save(S, game) ; break true }
+        val c = to.tag(cmd, :name)
+        match c {
+            :save     => save(S, game)
+            :reload   => { save(S, game) ; break true }
             else => {
                 print("> " ++ line)
-                match cmd {
-                    ("seed")      => { set fixed = to.number(arg) ; rt.seed(fixed) }
-                    ("jump")      => emit :cmd.jump [rt.tag("s_", arg)]
-                    ("land")      => emit :cmd.land [rt.tag("p_", arg)]
-                    ("depart")    => emit :cmd.depart
-                    ("spaceport") => emit :cmd.spaceport
-                    ("choose")    => emit :choice [to.number(arg)]
-                    ("cond")      => print(arg ++ " = " ++ to.string(rt.get(rt.tag("c_", arg))))
+                match c {
+                    :seed        => { set fixed = to.number(arg) ; rt.seed(fixed) }
+                    :jump        => emit :cmd.jump [rt.tag("s_", arg)]
+                    :land        => emit :cmd.land [rt.tag("p_", arg)]
+                    :depart      => emit :cmd.depart
+                    :spaceport   => emit :cmd.spaceport
+                    :choose      => emit :choice [to.number(arg)]
+                    :cond        => print(arg ++ " = " ++ to.string(rt.get(rt.tag("c_", arg))))
                     else          => throw :error, "unknown command"
                 }
                 emit :settle
