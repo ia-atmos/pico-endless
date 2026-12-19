@@ -43,14 +43,12 @@ func load () {
     data.load(io.read(f, :all))
 }
 
-val ACTS = [["outfits ", :scan_outfits], ["cargo ", :scan_cargo], ["board ", :board],
-            ["assist ", :assist], ["disable ", :disable], ["destroy ", :destroy]]
-
 ;; What the flagship does to a ship of a mission (a ShipEvent of the
 ;; player): `scan outfits <name>`, `board <name>`... The ship is found by
 ;; its name among the ships of the missions.
 func ship (S, arg) {
-    loop _, a in ACTS {
+    loop _, a in &[["outfits ", :scan_outfits], ["cargo ", :scan_cargo], ["board ", :board],
+                   ["assist ", :assist], ["disable ", :disable], ["destroy ", :destroy]] {
         val n = #(a@0)
         if #arg > n && is.deep(arg@(0, n), a@0) {
             val name = arg@(n, #arg)
@@ -243,7 +241,7 @@ task Game (S) {
         set S.planet = nil
         vector.clear(S.avail)
         day()
-        print("== departed")
+        print "== departed"
         par :any {
             loop {
                 val e = await :cmd.jump

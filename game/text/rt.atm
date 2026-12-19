@@ -486,7 +486,7 @@ func load (F, M, sy) {
     var free = M.cargo
     var outs = choices(F.shops, sy, free)
     var tons, mass = (0, 0)
-    loop _ in F.cargo {
+    loop in F.cargo {
         until free <= 0
         if canO && #outs > 0 {
             val keep = []
@@ -502,14 +502,15 @@ func load (F, M, sy) {
             canC         => :commodity
             else         => :outfit
         }
-        if kind == :commodity {
-            int(_G.Sh.commodities)
-            if F.commodities {
-                int(F.commodities)
+        ifs {
+            kind == :commodity => {
+                int(_G.Sh.commodities)
+                if F.commodities {
+                    int(F.commodities)
+                }
+                set tons += int(free) + 1
             }
-            set tons += int(free) + 1
-        } else {
-            if #outs > 0 {
+            #outs > 0 => {
                 val w = outs@(int(#outs))
                 set mass += (int(math.floor(free / w)) + 1) * w
             }
