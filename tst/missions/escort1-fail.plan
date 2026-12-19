@@ -1,0 +1,24 @@
+# start: commit.txt
+# FW Escort 1 failed: a freighter destroyed; it fails FW Escort: Escorts too.
+seed 1
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Aldhibain
+land Glaze
+until As you are walking through the spaceport, a man: depart; land Glaze; spaceport
+choose 2
+choose 1
+depart
+jump Sabik
+land Longjump
+depart
+jump Albaldah
+destroy F.S. Scott
+jump Albireo
+jump Tarazed
+land Wayfarer
+cond FW Escort 1: failed
+cond FW Escort: Escorts: failed
+cond fw intro escort failed
+ships

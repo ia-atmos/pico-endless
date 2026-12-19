@@ -1,0 +1,31 @@
+# start: commit.txt
+# FW Escort 1: a freighter left behind, disabled, then repaired and brought.
+seed 1
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Aldhibain
+land Glaze
+until As you are walking through the spaceport, a man: depart; land Glaze; spaceport
+choose 2
+choose 1
+depart
+jump Sabik
+land Longjump
+depart
+jump Albaldah
+disable F.S. Hudson
+jump Albireo
+jump Tarazed
+land Wayfarer
+cond FW Escort 1: active
+reload
+ships
+depart
+jump Albireo
+jump Albaldah
+assist F.S. Hudson
+jump Albireo
+jump Tarazed
+land Wayfarer
+cond FW Escort 1: done
