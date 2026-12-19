@@ -763,15 +763,19 @@ func record (x, act) {
 ;; THE LIFE OF A MISSION (the counters of Mission::Do)
 
 func forget (m) {
-    val ms = _G.S.missions
-    loop i, x in ms {
-        if x == m {
-            vector.remove(ms, i)
-            break
+    loop _, ms in [_G.S.missions, _G.S.offered] {
+        loop i, x in ms {
+            if x == m {
+                return vector.remove(ms, i)
+            }
         }
     }
 }
 func accepted (m) {
+    ;; From the offered to the list of the player, first if it is offered
+    ;; once (PlayerInfo::MissionCallback, Mission::IsUnique).
+    val ms = _G.S.missions
+    vector.insert(ms, (if (_G.Ms@(m.id)).unique => 0 => #ms), forget(m))
     add(counter(m, "offered"), 1)
     add(counter(m, "active"), 1)
     spawning(m)

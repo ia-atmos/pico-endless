@@ -70,9 +70,16 @@ M0 to M6; the documents of `doc/`.
   follow to Wayfarer; `to spawn`, `to despawn`, `accompany`, `save`,
   entering pirates from a link in the order of the oracle, `links.txt`;
   missions offered once go first in the list; a conversation with
-  nothing to choose lets the next offer come in the same frame). Next:
-  Escort 1 failed or left behind, 1B (`cargo settings`), 2, 2B (`fail`
-  of Escorts at the completion), 3 (a derelict to assist and bring).
+  nothing to choose lets the next offer come in the same frame).
+  escort1-fail (a freighter destroyed: the mission fails at the landing,
+  and fails Escorts in the second check of the same landing),
+  escort1-behind (a freighter disabled stays behind, the visit dialog, a
+  reload, assisted and brought). escort-chain: 1, 1B (`cargo settings`,
+  the Falcon spawns), 2, 2B (fails Escorts at the completion), 3 (a
+  derelict at the waypoint, assisted, brought back), with a reload. An
+  offered mission is in `S.offered` until accepted (availableMissions),
+  so `ships` and the escorts see only the accepted ones. The prologue is
+  converted but for the ones not yet reached: see the list below.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
   the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,

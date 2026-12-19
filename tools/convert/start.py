@@ -77,4 +77,4 @@ print("[" + ", ".join([
     "events=[%s]" % ", ".join("[day=%d, e=:%s]" % e for e in events),
     "changes=[%s]" % ", ".join(changes),
     "flagship=" + flag,
-    "missions=[], avail=[]"]) + "]")
+    "missions=[], offered=[], avail=[]"]) + "]")

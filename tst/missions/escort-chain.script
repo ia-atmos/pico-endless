@@ -1,0 +1,56 @@
+seed 1
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Aldhibain
+land Glaze
+depart
+land Glaze
+spaceport
+choose 2
+choose 1
+depart
+jump Sabik
+land Longjump
+depart
+jump Albaldah
+jump Albireo
+jump Tarazed
+land Wayfarer
+ships
+depart
+jump Albireo
+jump Albaldah
+jump Sabik
+land Longjump
+cond FW Escort 1B: done
+cond credits
+choose 1
+reload
+depart
+jump Albaldah
+jump Albireo
+jump Tarazed
+land Wayfarer
+depart
+jump Albireo
+jump Albaldah
+jump Sabik
+land Longjump
+cond FW Escort 2B: done
+cond FW Escort: Escorts: failed
+ships
+choose 1
+depart
+jump Aldhibain
+jump Dschubba
+jump Lesath
+ships
+assist F.S. Shackleton
+jump Dschubba
+jump Aldhibain
+jump Sabik
+land Longjump
+choose 1
+cond FW Escort 3: done
+cond assisted free worlds

@@ -123,3 +123,19 @@ par :any {
     }
 } with { ...land... }
 ```
+
+## Also changed with the Escort missions
+
+- An offered mission is in `S.offered` (PlayerInfo::availableMissions)
+  until it is accepted; `rt.accepted` moves it to `S.missions`, first if
+  it is offered once (MissionCallback, Mission::IsUnique). Only the
+  accepted missions have ships in flight, follow or count.
+- The landing checks the missions twice (`:land`, then `:land.again`,
+  with no visit), as PlayerInfo::StepMissions does: a mission failed by
+  another's action in the first pass is removed in the second.
+- `fail "<mission>"` emits `:mark [:m_<mission>]` (@:global); the
+  mission marked waits at `::marked::` for the next check.
+- An offer with a conversation that has nothing to choose ends in the
+  frame that shows it; the next offer comes in the same frame, as the
+  game steps its panels until one waits (`Offer` gives whether it
+  waited for a command).

@@ -193,10 +193,9 @@ task Game (S) {
                 vector.insert(subs, 0, ["<npc model>", (_G.Sh.models@(x.model)).name])
             }
         }
-        val m = [id=a.id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=subs, pay=rt.payment(I, S.system, dest), npcs=a.npcs]
-        ;; A mission that is offered once goes first in the list of the
-        ;; player (PlayerInfo::MissionCallback, Mission::IsUnique).
-        vector.insert(S.missions, (if I.unique => 0 => #S.missions), m)
+        ;; Offered (PlayerInfo::availableMissions); in the list of the
+        ;; player once accepted (rt.accepted).
+        val m = vector.insert(S.offered, [id=a.id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=subs, pay=rt.payment(I, S.system, dest), npcs=a.npcs])
         val t = spawn @missions I.task(m)
         ;; Still in its offer (at no label): it waits for the player, and
         ;; the command that ends it settles. A conversation with nothing
