@@ -23,6 +23,7 @@ random numbers in the game.
 #include "Mission.h"
 #include "NPC.h"
 #include "Panel.h"
+#include "Personality.h"
 #include "PilotProfile.h"
 #include "Planet.h"
 #include "PlayerInfo.h"
@@ -166,6 +167,8 @@ int main(int argc, char *argv[])
 	auto takeOff = [&]() {
 		if(!player->TakeOff(ui, true))
 			Fail("cannot take off");
+		// Engine::Place (Engine.cpp:287): the NPCs that spawn or despawn.
+		player->UpdateMissionNPCs();
 		ui.Pop(place.get());
 		place.reset();
 		player->SetPlanet(nullptr);
@@ -260,12 +263,21 @@ int main(int argc, char *argv[])
 				Fail("unknown system");
 			// Engine::CalculateUnpaused (Engine.cpp:1839), EnterSystem
 			// (Engine.cpp:1481), then MainPanel::StepEvents (MainPanel.cpp:625, 700).
+			const System *from = player->GetSystem();
 			player->Flagship()->SetSystem(system);
 			player->SetSystem(*system);
 			player->AdvanceDate();
 			TextLog::Line("== " + system->DisplayName());
 			player->HandleEvent(ShipEvent(player->FlagshipPtr(), nullptr, ShipEvent::JUMP), ui);
 			player->CreateEnteringMissions();
+			// There is no AI: an escort that can move jumps with the player
+			// (doc/flight-labels.md, F1).
+			for(const Mission &mission : player->Missions())
+				for(const NPC &npc : mission.NPCs())
+					if(npc.ShouldSpawn() && npc.GetPersonality().IsEscort())
+						for(const shared_ptr<Ship> &ship : npc.Ships())
+							if(ship->GetSystem() == from && !ship->IsDestroyed() && !ship->IsDisabled())
+								ship->SetSystem(system);
 		}
 		else if(cmd == "land")
 		{
@@ -337,16 +349,26 @@ int main(int argc, char *argv[])
 							target = ship;
 			if(!target)
 				Fail("no such ship");
+			// The ship as the flight would leave it (doc/flight-labels.md):
+			// disabled, repaired by the flagship (Ship::Board), destroyed.
+			if(type == ShipEvent::DISABLE)
+				target->Disable();
+			else if(type == ShipEvent::ASSIST)
+				target->Recharge();
+			else if(type == ShipEvent::DESTROY)
+				target->Destroy();
 			player->HandleEvent(ShipEvent(player->FlagshipPtr(), target, type), ui);
 		}
 		else if(cmd == "ships")
 		{
-			// The ships of the missions: name, model and system.
+			// The ships of the missions in flight (Engine::Place): name,
+			// model and system.
 			for(const Mission &mission : player->Missions())
 				for(const NPC &npc : mission.NPCs())
-					for(const shared_ptr<Ship> &ship : npc.Ships())
-						TextLog::Line("[ship] " + ship->GivenName() + " (" + ship->DisplayModelName() + ") in "
-							+ (ship->GetSystem() ? ship->GetSystem()->DisplayName() : string("none")));
+					if(npc.ShouldSpawn())
+						for(const shared_ptr<Ship> &ship : npc.Ships())
+							TextLog::Line("[ship] " + ship->GivenName() + " (" + ship->DisplayModelName() + ") in "
+								+ (ship->GetSystem() ? ship->GetSystem()->DisplayName() : string("none")));
 		}
 		else if(cmd == "wait")
 		{

@@ -44,3 +44,24 @@ the choice, why.
   load, as `freshlyLoaded` in `PlayerInfo::Land`), read where the event
   is received, not a field that waits for a later step. To change with
   the flight work if the author prefers the tags.
+
+## D4. The flight of the escorts
+
+- **What.** The Escort missions have ships that follow the player
+  (`personality escort`) and must arrive with him (`accompany`). In the
+  game the AI flies them; the text game has no AI, no time in flight
+  and no combat.
+- **Options.** (a) Leave the Escort missions out; (b) a rule of the text
+  game, the same in the oracle and in the port: an escort that can move
+  jumps with the player (F1, `flight-labels.md`); (c) a model of time in
+  flight, with escorts arriving some frames later.
+- **Choice.** (b): the smallest rule that lets `accompany` and `save` be
+  tested, and that the oracle checks, since it runs the game's own
+  `NPC` and `Mission` code on top of it. (c) would be a rule of our own
+  in both, with nothing of the game to check it against.
+- **Also decided.** The spawn passes of an NPC are data of the mission's
+  record (`spawned`, `despawned`), as its ships' actions, not labels:
+  nothing awaits them, the game keeps and saves them as data. The
+  oracle's `disable`, `assist` and `destroy` now change the ship as
+  well (disabled, repaired, destroyed), so that the oracle knows if it
+  can follow.
