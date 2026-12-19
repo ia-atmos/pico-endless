@@ -130,6 +130,19 @@ def write_world():
             f.write("        p_%s = [name=%s, sys=:s_%s, gov=%s, attrs=[%s], fine=%s, security=%r, inh=%s, shops=[%s]],\n"
                     % (key(n), s(n), key(p["sys"]), gov, attrs,
                        "true" if fine else "false", p["security"], "true" if inh else "false", shops))
+        f.write("    ],\n    reps = [\n")
+        # The reputation that each government starts with (Government::Load,
+        # "player reputation"), as the condition "reputation: <name>" reads
+        # it: an integer (PlayerInfo, ProvidePrefixed).
+        reps = {}
+        for g in everything:
+            if g.toks[0] == "government" and len(g.toks) == 2:
+                for k in g.kids:
+                    if k.toks[0] == "player reputation":
+                        reps[g.toks[1]] = int(float(k.toks[1]))
+        for g in sorted(reps):
+            if reps[g]:
+                f.write("        c_%s=%d,\n" % (key("reputation: " + g), reps[g]))
         f.write("    ],\n    systems = [\n")
         for n in sorted(systems):
             ls = ", ".join(":s_" + key(l) for l in systems[n]["links"] if l in systems)
@@ -355,6 +368,10 @@ def effects(m, nodes):
             f = "set" if t[1] == "=" else "add"
             v = t[2] if t[1] != "-=" else "-" + t[2]
             cnd.append("rt.%s(:c_%s, %s)" % (f, key(t[0]), v))
+        elif len(t) == 3 and t[1] in ("<?=", ">?=") and t[2].lstrip("-").isdigit():
+            # The least, or the greatest, of the two (ConditionAssignments).
+            f = "min" if t[1] == "<?=" else "max"
+            cnd.append("rt.set(:c_%s, math.%s(rt.get(:c_%s), %s))" % (key(t[0]), f, key(t[0]), t[2]))
         elif len(t) == 2 and t[1] in ("++", "--"):
             cnd.append("rt.add(:c_%s, %s)" % (key(t[0]), "1" if t[1] == "++" else "-1"))
         elif t[0] == "outfit" and len(t) == 3:
@@ -599,22 +616,20 @@ def npc(m, node):
             # name of its model.
             md = ships.model(t[1], k)
             N["ships"].append((md, t[2] if len(t) == 3 else ships.display(t[1])))
-            N["one"] = N.get("one", True)
             N["count"] = N.get("count", 0) + 1
         elif t[0] == "fleet" and k.kids:
             f = ships.fleet(k)
-            N["fleets"] += [f] * (int(t[1]) if len(t) == 2 else 1)
-            if len(t) == 2 and int(t[1]) > 1 and N["acts"]:
-                die(k, "an NPC with objectives and a fleet repeated")
-            N["one"] = N.get("one", True) and sum(1 for v in k.kids if v.toks[0] == "variant") == 1
-            N.setdefault("count", 0)
-            for v in k.kids:
-                if v.toks[0] == "variant":
-                    N["count"] += sum(int(float(x.toks[1])) if len(x.toks) >= 2 and float(x.toks[1]) >= 1 else 1
-                                      for x in v.kids)
+            c = int(t[1]) if len(t) == 2 else 1
+            N["fleets"] += [f] * c
+            one = sum(1 for v in k.kids if v.toks[0] == "variant") == 1
+            N["drawn"] = N.get("drawn", False) or not one
+            N["count"] = N.get("count", 0) + c * ships.size(f)
         elif t[0] == "fleet" and len(t) in (2, 3):
-            N["fleets"] += [ships.named(t[1], k)] * (int(float(t[2])) if len(t) == 3 and float(t[2]) > 1 else 1)
-            N["one"] = False
+            f = ships.named(t[1], k)
+            c = int(float(t[2])) if len(t) == 3 and float(t[2]) > 1 else 1
+            N["fleets"] += [f] * c
+            N["drawn"] = True
+            N["count"] = N.get("count", 0) + c * ships.size(f)
         elif t[0] == "conversation" and len(t) == 1:
             N["conv"] = k
         elif t[0] == "dialog" and len(t) >= 2 and t[1] != "phrase":
@@ -625,10 +640,9 @@ def npc(m, node):
             text_of(k, t[1:], N["draws"])
         else:
             die(k, "unknown part of an NPC")
-    # Each ship, each action: a branch of the mission (doc/npc-labels.md),
-    # so the ships must be known before they are drawn.
-    if N["acts"] and not N.get("one"):
-        die(node, "an NPC with objectives whose ships are drawn (a fleet by name or of variants)")
+    # Each ship, each action: a branch of the mission (doc/npc-labels.md).
+    # Where the number of ships is drawn, a branch for each ship it may
+    # have; that of a ship not drawn passes at once.
     return N
 
 def npc_info(N):
@@ -697,6 +711,10 @@ def task(m, convs):
               "        :defer   => return rt.deferred(m)",
               "        :depart  => { emit @pub :launch ; return rt.deferred(m) }",
               "        :flee    => emit @pub :launch",
+              # The pilot dies (ConversationPanel, PlayerInfo::Die): the
+              # oracle does not end the game, and the port stops.
+              "        :die     => throw :error, \"the pilot died: not in the port\"",
+              "        :explode => throw :error, \"the pilot died: not in the port\"",
               "        else     => nil", "    }",
               "    if end != :accept && end != :launch {",
               "        " + "\n    ".join(declined("        ")), "    }", "}"]
@@ -750,11 +768,19 @@ def task(m, convs):
             steps = [(j, a, act) for j in range(N["count"]) for a, act in enumerate(N["acts"])]
             ind = "        "
             if len(steps) > 1:
-                B += [ind + "par :all {"]
+                # A label before the level, for the path of a save.
+                B += [ind + "::n%dw::" % i, ind + "par :all {"]
                 ind += "    "
             for j, a, act in steps:
-                B += [ind + "await :ship &[:m_%s, %d, %d, :%s]" % (m["key"], i, j, act),
-                      ind + "::n%ds%da%d::" % (i, j, a)]
+                w = "await :ship &[:m_%s, %d, %d, :%s]" % (m["key"], i, j, act)
+                if N.get("drawn"):
+                    # A label before the level, for the path of a save
+                    # (data.at) while the ship is awaited in it.
+                    B += [ind + "::n%ds%da%dw::" % (i, j, a),
+                          ind + "if %d < #(m.npcs@%d).ships {" % (j, i), ind + "    " + w, ind + "}"]
+                else:
+                    B += [ind + w]
+                B += [ind + "::n%ds%da%d::" % (i, j, a)]
                 if len(steps) > 1:
                     B += [ind[:-4] + "} with {"]
             if len(steps) > 1:
@@ -852,7 +878,7 @@ def main():
         f.write(";; Generated by tools/convert/missions.py from %s: do not edit.\n" % FILE)
         for d in dropped:
             f.write(";; dropped: %s\n" % d)
-        f.write("\nimport vector\nval rt = _G.rt\n\n")
+        f.write("\nimport vector, math\nval rt = _G.rt\n\n")
         f.write("\n".join(convs) + "\n" + "\n".join(tasks) + "\n[\n")
         f.write("    order = &[%s],\n" % ", ".join(":m_" + m["key"] for m in order))
         for m in ms:

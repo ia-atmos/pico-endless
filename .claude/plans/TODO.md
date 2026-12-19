@@ -54,9 +54,13 @@ M0 to M6; the documents of `doc/`.
   "chosen sides", which keeps Katya Failed away): `non-blocking`,
   `invisible`, a condition alone, `fail` in the offer or the accept (the
   task waits at ::failing:: for the next landing), and an offer with no
-  conversation or dialog accepted in the same frame. Next: Katya 1C (a
-  `kill` over a drawn fleet, `die`), Defend Sabik; then the Escort
-  missions (`accompany`, `save`, entering ships; flight is
+  conversation or dialog accepted in the same frame. FW Katya 1C, at
+  Mainsail with 1B active: let in and declined, or fled (accepted with
+  a launch, "reputation: Republic" <?= -10, a `kill` over two drawn
+  fleets: a branch for each ship they may have, 6; destroyed, landed,
+  reloaded, completed). Labels before the levels of the NPC branches,
+  for a save in the middle (recon2 now reloads between the scans).
+  Next: Defend Sabik; then the Escort missions (`accompany`, `save`, entering ships; flight is
   #28). Table and skeleton: `doc/npc-labels.md`.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and

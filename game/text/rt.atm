@@ -146,7 +146,7 @@ func payment (I, from, dest) {
 ;; CONDITIONS
 
 func get (c) {
-    _G.S.cond@c || 0
+    _G.S.cond@c || _G.W.reps@c || 0
 }
 func landed (p) {
     if _G.S.planet == p => 1 => 0

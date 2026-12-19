@@ -1,0 +1,63 @@
+# start: war.txt
+seed 1
+cond event: war begins
+spaceport
+depart
+land Zug
+cond event: war begins
+spaceport
+choose 2
+choose 2
+choose 1
+choose 3
+choose 1
+choose 1
+cond FW Katya 1: active
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Kornephoros
+jump Wei
+jump Alioth
+jump Holeb
+jump Rutilicus
+jump Menkent
+jump Vega
+jump Sol
+jump Caph
+jump Diphda
+jump Acamar
+jump Aldebaran
+jump Kursa
+jump Wazn
+land Glory
+cond FW Katya 1: done
+cond FW Katya 1B: active
+depart
+jump Alhena
+land Mainsail
+choose 1
+choose 2
+choose 2
+cond FW Katya 1C: declined
+cond FW Katya 1C: active
+cond reputation: Republic
+depart
+jump Menkalinan
+jump Capella
+jump Procyon
+jump Sirius
+jump Sol
+jump Vega
+jump Menkent
+jump Cebalrai
+jump Kaus Borealis
+jump Alnasl
+jump Wei
+jump Kornephoros
+jump Sabik
+jump Zubenelgenubi
+jump Zubeneschamali
+jump Hadar
+land Skymoot
+cond FW Katya 1B: done

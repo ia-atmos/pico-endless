@@ -45,6 +45,10 @@ for n in read(sys.argv[1]):
     elif t[0] == "conditions":
         for k in n.kids:
             cond.append("c_%s=%s" % (key(k.toks[0]), k.toks[1] if len(k.toks) > 1 else 1))
+    elif t[0] == "reputation with":
+        # A government's reputation, the condition "reputation: <name>".
+        for k in n.kids:
+            cond.append("c_%s=%d" % (key("reputation: " + k.toks[0]), int(float(k.toks[1]))))
     elif t[0] == "event" and len(t) == 2:
         d = next(k.toks for k in n.kids if k.toks[0] == "date")
         events.append((day(d), "e_" + key(t[1])))

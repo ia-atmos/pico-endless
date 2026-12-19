@@ -50,9 +50,16 @@ par :any {
             await :enter &[...]                 ;; a waypoint
             ::w0::
         } with {
+            ::n0w::                             ;; a label before the level (data.at)
             par :all {                          ;; an NPC: each ship, each action
                 await :ship &[m.id, 0, 0, :scan_outfits]
                 ::n0s0a0::
+            } with {
+                ::n0s1a0w::                     ;; ships drawn: up to the most
+                if 1 < #(m.npcs@0).ships {      ;; the fleets may place; a ship
+                    await :ship &[m.id, 0, 1, :destroy]   ;; not drawn passes
+                }
+                ::n0s1a0::
             } with ...
             ::n0::
             ...                                 ;; its conversation, its dialog
@@ -69,6 +76,11 @@ par :any {
     ...                                         ;; on complete
 }
 ```
+
+Where the number of ships is drawn (a fleet by name, or of several
+variants), the branches go up to the most ships that its fleets may place
+(FW Katya 1C: two fleets "Small Republic", at most 3 each, so 6), so the
+labels stay those of the code, and a save keeps them.
 
 An NPC with `evade` and no action has no branch: its test is data
 (`rt.away(m, n)`: no ship of it in `S.system`), read where the landing is

@@ -15,6 +15,7 @@ PERSONALITY = {"derelict", "entering"}      # those that change what is drawn
 
 class Ships:
     def __init__(self, everything, die):
+        self.sizes = {}
         self.die = die
         self.ships, self.outfits, self.shops, self.fleets, self.phrases = {}, {}, {}, {}, {}
         comm = set()
@@ -203,6 +204,8 @@ class Ships:
                 self.die(k, "unknown part of a fleet")
         if not variants:
             self.die(node, "a fleet with no variants")
+        # The most ships that it may place (Fleet::Place, one variant).
+        self.sizes[fk] = max(v.count(":md_") for v in variants)
         s = ("%s = [variants=&[%s], names=%s, fighters=%s, cargo=%d, commodities=%s, shops=%s, derelict=%s, period=%s]"
              % (fk, ", ".join(variants), names or "nil", fighters or "nil", cargo,
                 comms if comms is not None else "nil",
@@ -213,6 +216,10 @@ class Ships:
         else:
             self.inline.append(s)
         return ":" + fk
+
+    def size(self, fk):
+        """The most ships that a fleet may place."""
+        return self.sizes[fk.lstrip(":")]
 
     def named(self, name, at):
         n = self.fleets.get(name) or self.die(at, "unknown fleet %r" % name)

@@ -44,6 +44,9 @@ jump Menkent
 ships
 scan outfits R.N.S. Saramati
 scan outfits R.N.S. Hood
+land New Austria
+reload
+depart
 scan outfits R.N.S. Kinabalu
 scan outfits R.N.S. Manaslu
 land New Austria

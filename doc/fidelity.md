@@ -31,7 +31,16 @@ text is the first ship of the last `npc`, as in the game. A location
 filter of an NPC is only `near`. A command acts on a ship wherever the
 flagship is, in both (the scripts go to its system first). Not in the
 port yet, and not reached by the tests: `disable` adds to the combat
-rating (PlayerInfo::HandleEvent, by the cost of the ship).
+rating (PlayerInfo::HandleEvent, by the cost of the ship); a ship
+destroyed before its objective (scan, board...) does not fail the
+mission (NPC::HasFailed).
+
+A reputation is only the condition `reputation: <government>`: from the
+government's `player reputation`, or a save's `reputation with`, changed
+by the actions (`<?=`, `>?=`). In the oracle too nothing else reads it:
+`land` and `spaceport` do not ask, and no ship attacks. A conversation
+that ends in `die` or `explode` stops the port with an error: the
+oracle does not end the game there.
 
 Left out of the port, and not reached by the tests:
 
