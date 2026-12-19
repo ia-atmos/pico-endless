@@ -672,7 +672,7 @@ def task(m, convs):
         L += action(m, m["on"]["accept"], convs)
     # The end of the offer, accepted: who offers awaits this label at the
     # task (`await @t ::active::`); declined, the task ends, after all labels.
-    L += ["::active::", "par :any {"]
+    L += ["::active:: -> emit", "par :any {"]
     B = []
     if m["fail"]:
         # `to fail`, as the game checks it at a landing, before it completes
