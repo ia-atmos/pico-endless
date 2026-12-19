@@ -1,0 +1,19 @@
+# start: fix.txt
+seed 1
+cond license: Militia
+depart
+land Zug
+cond license: Militia
+cond license: Militia Carrier
+cond FW License Fix: failed
+cond FW Katya Failed: failed
+save
+reload
+depart
+land Zug
+cond FW Katya Failed: offered
+cond FW Katya Failed: failed
+cond FW Katya Failed: active
+cond FW License Fix: failed
+cond FW License Fix: active
+cond license: Militia

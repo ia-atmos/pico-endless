@@ -114,7 +114,7 @@ task Game (S) {
 
     ;; The missions that this landing may offer (PlayerInfo::CreateMissions):
     ;; in the order of their names, each new one with its draws; a minor
-    ;; one only if it is alone (SortMissions).
+    ;; one only if it is alone, but for the non-blocking (SortMissions).
     val func create () {
         val p = W.planets@(S.planet)
         vector.clear(S.avail)
@@ -126,9 +126,15 @@ task Game (S) {
                 vector.insert(S.avail, [id=id, npcs=rt.inst(I, S.system, dest.sys)])
             }
         }
+        var nb = 0
+        loop _, x in S.avail {
+            if (Ms@(x.id)).nb {
+                set nb += 1
+            }
+        }
         var i = 0
         loop {
-            while #S.avail > 1 && i < #S.avail
+            while #S.avail > 1 + nb && i < #S.avail
             if (Ms@((S.avail@i).id)).minor {
                 vector.remove(S.avail, i)
             } else {
@@ -165,8 +171,8 @@ task Game (S) {
     }
 
     ;; An offer ends when the mission reaches ::active:: (accepted), or
-    ;; ends (declined or deferred: it forgets itself, rt.declined); at
-    ;; once if that happened as it was spawned.
+    ;; ends (declined or deferred: it forgets itself, rt.declined). With
+    ;; no conversation or dialog, that happened as it was spawned.
     val task Offer (k) {
         val a = vector.remove(S.avail, k)
         val I = Ms@(a.id)
@@ -183,7 +189,9 @@ task Game (S) {
         }
         val m = vector.insert(S.missions, [id=a.id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=subs, pay=rt.payment(I, S.system, dest), npcs=a.npcs])
         val t = spawn @missions I.task(m)
-        await @t ::active::
+        if I.ui {
+            await @t ::active::
+        }
     }
 
     ;; The frames after each command (:settle), until one offers nothing.
@@ -194,8 +202,11 @@ task Game (S) {
             loop {
                 val k = frame(place)
                 until k == nil
+                val ui = (Ms@((S.avail@k).id)).ui
                 await Offer(k)
-                await :settle
+                if ui {
+                    await :settle
+                }
             }
         }
     }
@@ -227,11 +238,15 @@ task Game (S) {
                 await :any @missions :launch
             }
             ::launching::
+            await :settle
             loop {
-                await :settle
                 val k = offerable(:landing)
                 until k == nil
+                val ui = (Ms@((S.avail@k).id)).ui
                 await Offer(k)
+                if ui {
+                    await :settle
+                }
             }
         }
 

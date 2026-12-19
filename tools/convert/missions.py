@@ -227,7 +227,8 @@ def cond1(n):
         return "false"
     if t[0] in ("and", "or") and len(t) == 1:
         return "(" + cond(n.kids, " && " if t[0] == "and" else " || ") + ")"
-    if len(t) >= 2:
+    if len(t) >= 2 or not n.kids:
+        # One operand alone holds when it is not 0 (ConditionSet).
         return expr(n, t)
     die(n, "unknown condition")
 
@@ -360,6 +361,10 @@ def effects(m, nodes):
             cnd.append("rt.outfit(%s, %s)" % (s(t[1]), t[2]))
         elif t[0] == "unmark" and len(t) == 2:
             cnd.append("rt.unmark(m, %s)" % system(n, t[1]))
+        elif t == ["fail"] and m.get("failing"):
+            # Marks the mission failed (GameAction::Do, last): the task
+            # goes to ::failing:: after the accept (task()).
+            pass
         else:
             die(n, "unknown effect")
     log += [special[k] for k in sorted(special, key=lambda k: (k[0].encode(), k[1].encode()))]
@@ -445,11 +450,26 @@ def mission(node):
     name = node.toks[1]
     m = dict(key=key(name), name=name, where=":spaceport", minor=False, src=[], dest=None,
              wps=[], marks=[], offer=[], complete=[], fail=[], on={}, enter=[], pay=lambda t: t,
-             passengers=0, cargo=0, repeat=1, blocked=None, npcs=[], clearance=False, subs=[], outfits=[])
+             passengers=0, cargo=0, repeat=1, blocked=None, npcs=[], clearance=False, subs=[], outfits=[],
+             at=node)
+    # `fail` in an action marks the mission failed; it is removed at the
+    # next landing (PlayerInfo::Land: Mission::Do(FAIL)). Only in the offer
+    # or the accept, where the task knows it before it is active.
+    for n in node.kids:
+        if n.toks[:1] == ["on"] and any(k.toks == ["fail"] for k in n.kids):
+            if n.toks[1:] not in (["offer"], ["accept"]):
+                die(n, "a mission that fails itself other than at the offer or the accept")
+            m["failing"] = True
     for n in node.kids:
         t = n.toks
         if t == ["minor"]:
             m["minor"] = True
+        elif t == ["non-blocking"]:
+            # Not counted against a minor mission (SortMissions).
+            m["nb"] = True
+        elif t == ["invisible"]:
+            # Not in the list of missions; no visit dialog (PlayerInfo::Land).
+            m["invisible"] = True
         elif t == ["landing"]:
             m["where"] = ":landing"
         elif t[0] == "name" and len(t) == 2:
@@ -696,7 +716,15 @@ def task(m, convs):
         L += action(m, m["on"]["accept"], convs, ui=False)
     # The end of the offer, accepted: who offers awaits this label at the
     # task (`await @t ::active::`); declined, the task ends, after all labels.
-    L += ["::active:: -> emit", "par :any {"]
+    L += ["::active:: -> emit"]
+    if m.get("failing"):
+        # Failed by its own action: removed at the next landing.
+        L += ["::failing::", "await :land", "rt.failed(m)"]
+        if "fail" in m["on"]:
+            L += action(m, m["on"]["fail"], convs)
+        L += [":fail"]
+        return "task M_%s (m) {\n%s\n}\n" % (m["key"], "\n".join("    " + l for l in L))
+    L += ["par :any {"]
     B = []
     if m["fail"]:
         # `to fail`, as the game checks it at a landing, before it completes
@@ -785,13 +813,21 @@ def info(m):
                       + (["!(%s)" % cond(m["fail"])] if m["fail"] else [])
                       + (["rt.get(:c_%s) < %d" % (key(m["name"] + ": offered"), m["repeat"])]
                          if m["repeat"] else []))
-    return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s,\n"
+    if m.get("invisible") and "visit" in m["on"]:
+        die(m["at"], "an invisible mission with a visit")
+    # An offer with no conversation or dialog is accepted in the frame that
+    # offers it, and the next frame comes at once (PlanetPanel::Step).
+    off = m["on"].get("offer")
+    ui = bool(off) and any(k.toks[0] in ("conversation", "dialog") for k in off.kids)
+    return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s, nb=%s, ui=%s,\n"
             "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n"
             "        passengers=%d, cargo=%d, payment=&[%d, %d], blocked=%s, clearance=%s,\n"
             "        npcs=&[%s],\n"
             "        subs=\\() { %s },\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
-               "true" if m["minor"] else "false", m["dest"][0] if m["dest"] else "nil",
+               "true" if m["minor"] else "false", "true" if m.get("nb") else "false",
+               "true" if ui else "false",
+               m["dest"][0] if m["dest"] else "nil",
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
                ", ".join(str(d) for d in draws(m)), m["passengers"], m["cargo"],
                m["payment"][0], m["payment"][1], s(m["blocked"]) if m["blocked"] else "nil", "true" if m["clearance"] else "false",

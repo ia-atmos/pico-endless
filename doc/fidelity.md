@@ -29,7 +29,9 @@ Not yet in the port (the converter fails on them): `accompany` and
 (`one`, `count`), `confusion` in a personality. `<npc>` in a mission's
 text is the first ship of the last `npc`, as in the game. A location
 filter of an NPC is only `near`. A command acts on a ship wherever the
-flagship is, in both (the scripts go to its system first).
+flagship is, in both (the scripts go to its system first). Not in the
+port yet, and not reached by the tests: `disable` adds to the combat
+rating (PlayerInfo::HandleEvent, by the cost of the ship).
 
 Left out of the port, and not reached by the tests:
 

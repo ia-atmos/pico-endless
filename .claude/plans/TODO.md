@@ -48,8 +48,15 @@ M0 to M6; the documents of `doc/`.
   actions inside, apologized or mistrusted). Adding them changed the draws
   of other plans (Escort 0 is minor, and draws `random`): rescue goes with
   seed 2, so that FW Commitment, minor too, is still the one offered at
-  Zug; recon1 to 3 scan the ships by their new names. Next: Katya Failed,
-  License Fix, Katya 1C, Defend Sabik; then the Escort missions (`accompany`, `save`, entering ships; flight is
+  Zug; recon1 to 3 scan the ships by their new names. FW Katya Failed and
+  FW License Fix, from `fix.txt` (a Katya mission failed, the license of
+  a Militia Carrier: no Katya mission fails in the prologue without
+  "chosen sides", which keeps Katya Failed away): `non-blocking`,
+  `invisible`, a condition alone, `fail` in the offer or the accept (the
+  task waits at ::failing:: for the next landing), and an offer with no
+  conversation or dialog accepted in the same frame. Next: Katya 1C (a
+  `kill` over a drawn fleet, `die`), Defend Sabik; then the Escort
+  missions (`accompany`, `save`, entering ships; flight is
   #28). Table and skeleton: `doc/npc-labels.md`.
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
