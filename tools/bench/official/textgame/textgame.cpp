@@ -21,6 +21,7 @@ random numbers in the game.
 #include "GameData.h"
 #include "Logger.h"
 #include "Mission.h"
+#include "NPC.h"
 #include "Panel.h"
 #include "PilotProfile.h"
 #include "Planet.h"
@@ -300,6 +301,43 @@ int main(int argc, char *argv[])
 				Key(ui, '0' + n);
 			else
 				Fail("nothing to choose");
+		}
+		else if(cmd == "scan" || cmd == "board" || cmd == "assist" || cmd == "disable" || cmd == "destroy")
+		{
+			// What the flagship does to a ship of a mission, as AI.cpp and
+			// Engine.cpp report it: a ShipEvent of the player
+			// (PlayerInfo::HandleEvent), which each mission and its NPCs see.
+			int type = 0;
+			string name = arg;
+			auto take = [&](const string &word) {
+				if(name.compare(0, word.size(), word))
+					return false;
+				name = name.substr(word.size());
+				return true;
+			};
+			if(cmd == "scan" && take("outfits "))
+				type = ShipEvent::SCAN_OUTFITS;
+			else if(cmd == "scan" && take("cargo "))
+				type = ShipEvent::SCAN_CARGO;
+			else if(cmd == "board")
+				type = ShipEvent::BOARD;
+			else if(cmd == "assist")
+				type = ShipEvent::ASSIST;
+			else if(cmd == "disable")
+				type = ShipEvent::DISABLE;
+			else if(cmd == "destroy")
+				type = ShipEvent::DESTROY;
+			else
+				Fail("unknown command");
+			shared_ptr<Ship> target;
+			for(const Mission &mission : player->Missions())
+				for(const NPC &npc : mission.NPCs())
+					for(const shared_ptr<Ship> &ship : npc.Ships())
+						if(!target && ship->GivenName() == name)
+							target = ship;
+			if(!target)
+				Fail("no such ship");
+			player->HandleEvent(ShipEvent(player->FlagshipPtr(), target, type), ui);
 		}
 		else if(cmd == "wait")
 		{

@@ -1,6 +1,6 @@
 ;; rt.atm: what the generated missions call. The state of the game is the
 ;; table `_G.S`, which is all that a saved game holds.
-import data, to, vector, os
+import data, to, vector, os, math, is
 
 ;; The plain name of a text, for a tag: the same rule as `key` in
 ;; tools/convert/esdata.py.
@@ -236,10 +236,12 @@ func random () {
 }
 
 ;; The draws of a new mission (Mission::Instantiate): events and phrases.
-func inst (I) {
+func inst (I, from, into) {
+    val ns = npcs(I, from, into)
     loop _, n in I.inst {
         int(n)
     }
+    ns
 }
 
 ;; The check of the authorities at a landing (PlayerInfo::Fine,
@@ -385,6 +387,245 @@ func unmark (m, sy) {
     }
 }
 
+;; SHIPS OF MISSIONS (NPC::Instantiate): what they draw when a mission is
+;; created, in the order of the game. Only the draws whose values decide
+;; something are kept (a name, a fleet variant, the cargo that fills the
+;; hold); the others (angles, places, speeds, the confusion of a pilot)
+;; are drawn and dropped. See doc/npc-labels.md.
+
+;; WeightedList::Get: a draw over the total weight.
+func choose (xs) {
+    var total = 0
+    loop _, x in xs {
+        set total += x@0
+    }
+    var r = int(total)
+    loop _, x in xs {
+        if r < x@0 {
+            return x@1
+        }
+        set r -= x@0
+    }
+}
+
+;; Phrase::Get: a sentence, then each part: a choice of words and phrases,
+;; or replacements over what came before.
+func phrase (k) {
+    val P = _G.Sh.phrases@k
+    val sen = P@(int(#P))
+    var out = data.copy("")
+    loop _, part in sen {
+        if part@0 == :w {
+            loop _, e in choose(part@1) {
+                set out ++= if is.type(e, :tag) => phrase(e) => e
+            }
+        } else {
+            loop _, pr in part@1 {
+                set out = replace(out, pr@0, pr@1)
+            }
+        }
+    }
+    out
+}
+
+;; The inhabited planets of a system (Fleet::ChooseCenter).
+func centers (sy) {
+    var n = 0
+    loop _, p in _G.W.planets {
+        if p.sys == sy && p.inh {
+            set n += 1
+        }
+    }
+    n
+}
+
+;; The outfits for sale in a system and its links (FleetCargo.cpp,
+;; OutfitChoices), or in the outfitters of the fleet: the masses of those
+;; that fit in `max` tons and cost, lightest first.
+func choices (shops, sy, max) {
+    val Sh, W = (_G.Sh, _G.W)
+    val seen = []
+    if max > 0 {
+        if shops == nil {
+            val around = [sy] ++ (W.systems@sy).links
+            loop _, x in around {
+                loop _, p in W.planets {
+                    if p.sys == x {
+                        loop _, sh in p.shops {
+                            loop _, o in Sh.shops@sh {
+                                set seen@o = true
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            loop _, sh in shops {
+                loop _, o in Sh.shops@sh {
+                    set seen@o = true
+                }
+            }
+        }
+    }
+    val out = []
+    loop o, _ in seen {
+        val O = Sh.outfits@o
+        if O.mass > 0 && O.mass < max && O.cost > 0 {
+            vector.insert(out, O.mass)
+        }
+    }
+    vector.sort(out)
+    out
+}
+
+;; FleetCargo::SetCargo: commodities or outfits in the free cargo space,
+;; then crew in the free bunks.
+func load (F, M, sy) {
+    val canO = (F.commodities == nil) || (F.shops != nil)
+    val canC = (F.shops == nil) || (F.commodities != nil)
+    var free = M.cargo
+    var outs = choices(F.shops, sy, free)
+    var tons, mass = (0, 0)
+    loop _ in F.cargo {
+        until free <= 0
+        if canO && #outs > 0 {
+            val keep = []
+            loop _, w in outs {
+                if w <= free {
+                    vector.insert(keep, w)
+                }
+            }
+            set outs = keep
+        }
+        val kind = ifs {
+            canC && canO => if real() < 0.8 => :commodity => :outfit
+            canC         => :commodity
+            else         => :outfit
+        }
+        if kind == :commodity {
+            int(_G.Sh.commodities)
+            if F.commodities {
+                int(F.commodities)
+            }
+            set tons += int(free) + 1
+        } else {
+            if #outs > 0 {
+                val w = outs@(int(#outs))
+                set mass += (int(math.floor(free / w)) + 1) * w
+            }
+        }
+        set free = M.cargo - (tons + math.ceil(mass))
+    }
+    if M.bunks - M.required > 0 {
+        int(M.bunks - M.required + 1)
+    }
+}
+
+;; Ship::Place: the confusion of its pilot (the period of its government,
+;; or the one it had), the angle of its effects.
+func settle (period) {
+    int(period)
+    int(65536)
+}
+
+;; Fleet::Place for one ship: around an inhabited planet, at a speed, at
+;; an angle.
+func place1 (sy, moving, period) {
+    val n = centers(sy)
+    if n > 0 {
+        int(n)
+    }
+    real()
+    int(65536)
+    if moving {
+        real()
+    }
+    int(65536)
+    settle(period)
+}
+
+;; Fleet::Enter: it comes from a system linked to its own.
+func enter (x, sy, moving, period) {
+    val ls = (_G.W.systems@sy).links
+    if #ls == 0 {
+        return place1(sy, moving, period)
+    }
+    set x.sys = ls@(int(#ls))
+    int(65536)
+    real()
+    settle(period)
+}
+
+;; Fleet::Place of a whole fleet: a variant, a center, the names, then
+;; each ship placed, in front of those placed before, with its cargo.
+func fleet (F, sy, ships, periods) {
+    val Sh = _G.Sh
+    val v = choose(F.variants)
+    val n = centers(sy)
+    if n > 0 {
+        int(n)
+    }
+    val placed = []
+    loop _, md in v {
+        val M = Sh.models@md
+        val ph = if M.carried && F.fighters => F.fighters => F.names
+        vector.insert(placed, [name=(if ph => phrase(ph) => ""), model=md, sys=sy])
+    }
+    loop _, x in placed {
+        int(65536)
+        real()
+        int(65536)
+        if !F.derelict {
+            real()
+        }
+        settle(F.period || 240)
+        vector.insert(ships, 0, x)
+        vector.insert(periods, 0, F.period || 240)
+        load(F, Sh.models@(x.model), sy)
+    }
+}
+
+;; The NPCs of a new mission (Mission::Instantiate, NPC::Instantiate),
+;; from the system where it is created to the system of its destination.
+func npcs (I, from, into) {
+    val out = []
+    loop _, N in I.npcs {
+        val sy = ifs {
+            N.sys == :dest => into
+            N.sys == nil   => from
+            else           => N.sys
+        }
+        val ships, periods = ([], [])
+        loop _, f in N.fleets {
+            fleet(_G.Sh.fleets@f, sy, ships, periods)
+        }
+        loop i, x in ships {
+            val period = N.period || periods@i
+            if N.entering {
+                enter(x, sy, !N.derelict, period)
+            } else {
+                place1(sy, !N.derelict, period)
+            }
+        }
+        vector.insert(out, [ships=ships])
+    }
+    out
+}
+
+;; `evade`: no ship of the NPC where the player is (NPC::HasSucceeded).
+func away (m, n) {
+    val N = (_G.Ms@(m.id)).npcs@n
+    if N.derelict {
+        return true
+    }
+    loop _, x in (m.npcs@n).ships {
+        if x.sys == _G.S.system {
+            return false
+        }
+    }
+    true
+}
+
 ;; THE LIFE OF A MISSION (the counters of Mission::Do)
 
 func forget (m) {
@@ -440,7 +681,7 @@ func completed (m) {
 }
 
 [
-    key=key, near=near, payment=payment, credits=credits, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
+    key=key, near=near, away=away, payment=payment, credits=credits, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,

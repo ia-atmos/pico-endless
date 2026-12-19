@@ -24,8 +24,8 @@ expand.py <start save> <mission>... < plan > script
   conversation that has ended is left, as a player who reads and goes
   on would do.
 - `keep.py` copies the data, with only the missions named: no other
-  mission offers or draws. What the converter drops (`npc`) is dropped
-  here too.
+  mission offers or draws. The missions kept are whole, with their ships
+  (`npc`).
 - `run.sh` makes a config and a resources dir in a temporary folder
   (the data filtered, the rest linked), and runs the driver.
 - `expand.py` writes a script from a plan, where `until TEXT: commands`
@@ -33,4 +33,7 @@ expand.py <start save> <mission>... < plan > script
 
 Not in the oracle, and so not in the port: what is not missions, which
 also draws in the game: news in the spaceport, the economy of a day,
-fleets in flight. Mission NPCs are dropped from the data (#23).
+fleets in flight. The ships of missions are created (and draw) as the
+game creates them; what the player does to one is a command
+(`scan outfits <name>`, `scan cargo`, `board`, `assist`, `disable`,
+`destroy`), passed to the game as a `ShipEvent` of the flagship.

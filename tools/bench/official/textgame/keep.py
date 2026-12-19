@@ -5,9 +5,8 @@
 
 The oracle of the text game runs the game's own mission logic over the
 same missions as the port: every other mission is left out, so that it
-neither offers nor draws random numbers. In the missions kept, what the
-converter drops is dropped here too (`npc`: the port has no ships yet, and
-their creation draws many numbers). Everything else is kept as is.
+neither offers nor draws random numbers. The missions kept are kept
+whole, with their ships (`npc`). Everything else is kept as is.
 """
 import os, re, sys
 
@@ -25,7 +24,7 @@ for root, _, files in os.walk(src):
         if not name.endswith(".txt"):
             os.symlink(os.path.abspath(path), dst)
             continue
-        lines, on, kept, npc = [], True, False, False
+        lines, on, kept = [], True, False
         with open(path, encoding="utf-8") as f:
             for line in f:
                 if line[:1] not in ("\t", " ", "#", "\n", ""):
@@ -35,10 +34,7 @@ for root, _, files in os.walk(src):
                     kept = mission and t[1] in keep
                     if kept:
                         found.add(t[1])
-                # The `npc` blocks of a kept mission: one tab, then deeper.
-                if kept and line.startswith("\t") and not line.startswith("\t\t"):
-                    npc = tokens(line.strip()) == ["npc"]
-                if on and not (kept and npc):
+                if on:
                     lines.append(line)
         with open(dst, "w", encoding="utf-8") as f:
             f.writelines(lines)

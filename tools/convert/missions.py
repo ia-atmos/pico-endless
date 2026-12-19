@@ -12,6 +12,7 @@ what it drops on purpose is listed in the output.
 """
 import os, sys
 from esdata import read, read_all, key
+from ships import Ships
 
 ES, OUT, FILE = sys.argv[1], sys.argv[2], sys.argv[3]
 WANT = sys.argv[4:]
@@ -53,7 +54,7 @@ for n in everything:
                 sy["links"].append(k.toks[1])
     if n.toks[0] == "planet" and n.toks[1] not in planets:
         pl = planets[n.toks[1]] = dict(name=n.toks[1], gov=None, attrs=[], security=0.25, served=False,
-                                       land=0)
+                                       land=0, shops=[])
         for k in n.kids:
             # The total weight of its landscapes (Planet::Load).
             if k.toks[0] == "landscape":
@@ -61,6 +62,8 @@ for n in everything:
                     int(g.toks[1]) if len(g.toks) > 1 else 1 for g in k.kids)
             if k.toks[0] == "government":
                 pl["gov"] = k.toks[1]
+            if k.toks[0] == "outfitter" and len(k.toks) == 2:
+                pl["shops"].append(k.toks[1])
             if k.toks[0] == "attributes":
                 pl["attrs"] += k.toks[1:]
             if k.toks[0] == "security":
@@ -95,6 +98,7 @@ def unique(names, what):
 unique(systems, "system")
 landable = {n: p for n, p in planets.items() if "sys" in p}
 unique(landable, "planet")
+ships = Ships(everything, die)
 
 def planet(node, name):
     if name not in landable:
@@ -120,9 +124,12 @@ def write_world():
             fine = (p["served"] and "uninhabited" not in p["attrs"]) or p.get("custom", False)
             # The government of its own, or nil: the system's (Planet::GetGovernment).
             gov = ":g_" + key(p["gov"]) if p["gov"] else "nil"
-            f.write("        p_%s = [name=%s, sys=:s_%s, gov=%s, attrs=[%s], fine=%s, security=%r],\n"
+            # Planet::IsInhabited: the centers where ships are placed.
+            inh = p["served"] and "uninhabited" not in p["attrs"]
+            shops = ", ".join(":sh_" + key(x) for x in p["shops"])
+            f.write("        p_%s = [name=%s, sys=:s_%s, gov=%s, attrs=[%s], fine=%s, security=%r, inh=%s, shops=[%s]],\n"
                     % (key(n), s(n), key(p["sys"]), gov, attrs,
-                       "true" if fine else "false", p["security"]))
+                       "true" if fine else "false", p["security"], "true" if inh else "false", shops))
         f.write("    ],\n    systems = [\n")
         for n in sorted(systems):
             ls = ", ".join(":s_" + key(l) for l in systems[n]["links"] if l in systems)
@@ -139,6 +146,8 @@ def write_world():
 QUIET_SYSTEM = {"fleet", "remove fleet", "add fleet", "description", "music", "haze",
                 "asteroids", "minables", "trade", "hazard", "remove hazard"}
 QUIET_PLANET = {"description", "music", "bribe"}
+
+event_shops = set()
 
 def event_changes(ev):
     out, cnd, bad = [], [], []
@@ -168,8 +177,11 @@ def event_changes(ev):
                     out.append("[:port, %s, %s]" % (pk, "true" if u[0] == "spaceport" else "false"))
                 elif u[0] == "required reputation":
                     out.append("[:served, %s]" % pk)
-                elif u[0] in ("shipyard", "outfitter") and len(u) == 2:
+                elif u[0] == "shipyard" and len(u) == 2:
                     out.append("[:attr, %s, :a_%s]" % (pk, u[0]))
+                elif u[0] == "outfitter" and len(u) == 2:
+                    out.append("[:shop, %s, :sh_%s]" % (pk, key(u[1])))
+                    event_shops.add(u[1])
                 elif u[0] in QUIET_PLANET:
                     pass
                 else:
@@ -430,7 +442,7 @@ def mission(node):
     name = node.toks[1]
     m = dict(key=key(name), name=name, where=":spaceport", minor=False, src=[], dest=None,
              wps=[], marks=[], offer=[], complete=[], fail=[], on={}, enter=[], pay=lambda t: t,
-             passengers=0, cargo=0, repeat=1, blocked=None, clearance=False, subs=[], outfits=[])
+             passengers=0, cargo=0, repeat=1, blocked=None, npcs=[], clearance=False, subs=[], outfits=[])
     for n in node.kids:
         t = n.toks
         if t == ["minor"]:
@@ -489,8 +501,8 @@ def mission(node):
             pass
         elif t[0] == "on" and len(t) == 3 and t[1] == "enter":
             m["enter"].append((system(n, t[2]), n))
-        elif t == ["npc"]:
-            dropped.append("%s: npc of %r (ships: there is no flight yet)" % (n.at(), name))
+        elif t[0] == "npc":
+            m["npcs"].append(npc(m, n))
         else:
             die(n, "unknown mission field")
     # With no destination, the mission ends where it was offered
@@ -519,6 +531,68 @@ def mission(node):
         if k.toks[0] == "outfit" and len(k.toks) == 3 and int(k.toks[2]) < 0:
             m["outfits"].append((k.toks[1], -int(k.toks[2])))
     return m
+
+# What a ship of an NPC must have done to it (NPC::Load), as the event of
+# the port and the command of a script.
+ACTS = {"scan outfits": "scan_outfits", "scan cargo": "scan_cargo", "board": "board",
+        "assist": "assist", "disable": "disable", "kill": "destroy", "capture": "capture",
+        "provoke": "provoke"}
+
+def npc(m, node):
+    """An NPC block (NPC::Load): its objectives, its fleets, where it is."""
+    N = dict(acts=[], evade=False, accompany=False, save=False, fleets=[], sys="nil",
+             entering=False, derelict=False, conv=None, dialog=None, at=node, period="nil")
+    for t in node.toks[1:]:
+        if t in ACTS:
+            N["acts"].append(ACTS[t])
+        elif t in ("evade", "accompany", "save"):
+            N[t] = True
+        else:
+            die(node, "an unknown objective of an NPC")
+    if N["accompany"] or N["save"]:
+        die(node, "accompany and save: ships that follow the player (next block)")
+    for k in node.kids:
+        t = k.toks
+        if t[0] == "government" and len(t) == 2:
+            N["period"] = ships.gov_period(t[1], k)
+        elif t[0] == "personality":
+            ps = set(t[1:]) | {g.toks[0] for g in k.kids}
+            if "confusion" in ps:
+                die(k, "a personality with a confusion of its own")
+            N["entering"] = "entering" in ps
+            N["derelict"] = "derelict" in ps
+        elif t[0] == "system" and len(t) == 2 and not k.kids:
+            N["sys"] = ":dest" if t[1] == "destination" else system(k, t[1])
+        elif t[0] == "fleet" and k.kids:
+            f = ships.fleet(k)
+            N["fleets"] += [f] * (int(t[1]) if len(t) == 2 else 1)
+            if len(t) == 2 and int(t[1]) > 1 and N["acts"]:
+                die(k, "an NPC with objectives and a fleet repeated")
+            N["one"] = N.get("one", True) and sum(1 for v in k.kids if v.toks[0] == "variant") == 1
+            N.setdefault("count", 0)
+            for v in k.kids:
+                if v.toks[0] == "variant":
+                    N["count"] += sum(int(float(x.toks[1])) if len(x.toks) >= 2 and float(x.toks[1]) >= 1 else 1
+                                      for x in v.kids)
+        elif t[0] == "fleet" and len(t) in (2, 3):
+            N["fleets"] += [ships.named(t[1], k)] * (int(float(t[2])) if len(t) == 3 and float(t[2]) > 1 else 1)
+            N["one"] = False
+        elif t[0] == "conversation" and len(t) == 1:
+            N["conv"] = k
+        elif t[0] == "dialog" and len(t) >= 2 and t[1] != "phrase":
+            N["dialog"] = k
+        else:
+            die(k, "unknown part of an NPC")
+    # Each ship, each action: a branch of the mission (doc/npc-labels.md),
+    # so the ships must be known before they are drawn.
+    if N["acts"] and not N.get("one"):
+        die(node, "an NPC with objectives whose ships are drawn (a fleet by name or of variants)")
+    return N
+
+def npc_info(N):
+    return ("[fleets=&[%s], sys=%s, entering=%s, derelict=%s, evade=%s, period=%s]"
+            % (", ".join(N["fleets"]), N["sys"], "true" if N["entering"] else "false",
+               "true" if N["derelict"] else "false", "true" if N["evade"] else "false", N["period"]))
 
 # The order of the actions in Mission::Instantiate: of the enum Trigger.
 TRIGGERS = ["complete", "offer", "accept", "decline", "fail", "abort", "defer",
@@ -609,12 +683,37 @@ def task(m, convs):
         if "fail" in m["on"]:
             B += action(m, m["on"]["fail"], convs)
         B += [":fail", "} with {"]
-    if n:
+    # The waypoints and the NPCs with objectives: all of them, in any
+    # order, before the destination completes (Mission::IsSatisfied).
+    acting = [(i, N) for i, N in enumerate(m["npcs"]) if N["acts"]]
+    if n or acting:
         B += ["::wps::", "par :any {", "    ::all::", "    par :all {"]
         for i, (sy, _) in enumerate(m["wps"]):
             B += ["        await :enter &[%s]" % sy,
                   "        ::w%d::" % i,
                   "    } with {"]
+        for i, N in acting:
+            # Each ship, each action (NPC::Do, HasSucceeded); then the NPC
+            # is done, and says so once.
+            steps = [(j, a, act) for j in range(N["count"]) for a, act in enumerate(N["acts"])]
+            ind = "        "
+            if len(steps) > 1:
+                B += [ind + "par :all {"]
+                ind += "    "
+            for j, a, act in steps:
+                B += [ind + "await :ship &[:m_%s, %d, %d, :%s]" % (m["key"], i, j, act),
+                      ind + "::n%ds%da%d::" % (i, j, a)]
+                if len(steps) > 1:
+                    B += [ind[:-4] + "} with {"]
+            if len(steps) > 1:
+                B[-1] = ind[:-4] + "}"
+            B += ["        ::n%d::" % i]
+            if N["conv"]:
+                c = conversation(m, N["conv"], convs)
+                B += ["        do {", "            pin c = spawn %s(m)" % c, "            await c", "        }"]
+            if N["dialog"]:
+                B += ["        rt.dialog(m, %s)" % s(m["pay"](text_of(N["dialog"], N["dialog"].toks[1:])))]
+            B += ["    } with {"]
         B[-1] = "    }"
         # A landing of a load (`:land [p, true]`) is not a visit
         # (PlayerInfo::StepMissions, freshlyLoaded).
@@ -625,6 +724,10 @@ def task(m, convs):
     has = cond(m["complete"])
     for o, k in m["outfits"]:
         has += " && rt.outfits(%s) >= %d" % (s(o), k)
+    # An NPC to evade: none of its ships where the player is.
+    for i, N in enumerate(m["npcs"]):
+        if N["evade"]:
+            has += " && rt.away(m, %d)" % i
     B += ["::ret::", "loop {", "    val e = await :land &[%s]" % dest, "    until %s" % has]
     if visit:
         B += ["    if !e@1 {"] + ["        " + l for l in visit] + ["    }"]
@@ -661,13 +764,14 @@ def info(m):
     return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s,\n"
             "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n"
             "        passengers=%d, cargo=%d, payment=&[%d, %d], blocked=%s, clearance=%s,\n"
+            "        npcs=&[%s],\n"
             "        subs=\\() { %s },\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
                "true" if m["minor"] else "false", m["dest"][0] if m["dest"] else "nil",
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
                ", ".join(str(d) for d in draws(m)), m["passengers"], m["cargo"],
                m["payment"][0], m["payment"][1], s(m["blocked"]) if m["blocked"] else "nil", "true" if m["clearance"] else "false",
-               subs(m), can))
+               ", ".join(npc_info(N) for N in m["npcs"]), subs(m), can))
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -694,6 +798,8 @@ def main():
         for m in ms:
             f.write(info(m))
         f.write("]\n")
+    ships.write(os.path.join(OUT, "ships.atm"),
+                [x for p in landable.values() for x in p["shops"]] + sorted(event_shops))
     for d in dropped:
         print("dropped:", d, file=sys.stderr)
 

@@ -5,7 +5,7 @@
 ;; A script is one command per line, and the output is what the player
 ;; would read. `save` writes the state to $SAVE; `reload` saves, ends every
 ;; task, and starts again from the file, as leaving the game and loading.
-import io, data, to, vector, os
+import io, data, to, vector, os, is
 
 val rt = import "rt.atm"
 set _G.rt = rt
@@ -16,6 +16,7 @@ loop id, p in W0.planets {
     set p.id = id
 }
 set _G.Es = import "gen/events.atm"
+set _G.Sh = import "gen/ships.atm"
 val Ms = import "gen/missions.atm"
 set _G.Ms = Ms
 
@@ -40,6 +41,33 @@ func save (S, game) {
 func load () {
     pin f = io.open(FILE)
     data.load(io.read(f, :all))
+}
+
+val ACTS = [["outfits ", :scan_outfits], ["cargo ", :scan_cargo], ["board ", :board],
+            ["assist ", :assist], ["disable ", :disable], ["destroy ", :destroy]]
+
+;; What the flagship does to a ship of a mission (a ShipEvent of the
+;; player): `scan outfits <name>`, `board <name>`... The ship is found by
+;; its name among the ships of the missions.
+func ship (S, arg) {
+    loop _, a in ACTS {
+        val n = #(a@0)
+        if #arg > n && is.deep(arg@(0, n), a@0) {
+            val name = arg@(n, #arg)
+            loop _, m in S.missions {
+                loop i, N in m.npcs {
+                    loop j, x in N.ships {
+                        if is.deep(x.name, name) {
+                            emit :ship [m.id, i, j, a@1]
+                            return nil
+                        }
+                    }
+                }
+            }
+            throw :error, "no such ship"
+        }
+    }
+    throw :error, "unknown command"
 }
 
 func first (xs, f) {
@@ -84,14 +112,15 @@ task Game (S) {
         loop _, id in Ms.order {
             val I = Ms@id
             if I.can(p) {
-                rt.inst(I)
-                vector.insert(S.avail, id)
+                ;; Created here (Mission::Instantiate), with its ships.
+                val dest = W.planets@(I.dest || S.planet)
+                vector.insert(S.avail, [id=id, npcs=rt.inst(I, S.system, dest.sys)])
             }
         }
         var i = 0
         loop {
             while #S.avail > 1 && i < #S.avail
-            if (Ms@(S.avail@i)).minor {
+            if (Ms@((S.avail@i).id)).minor {
                 vector.remove(S.avail, i)
             } else {
                 set i += 1
@@ -103,7 +132,7 @@ task Game (S) {
     ;; (PlayerInfo::MissionToOffer): each one asked draws again.
     val func offerable (place) {
         val p = W.planets@(S.planet)
-        first(S.avail, \(x) { (Ms@x).place == place && (Ms@x).can(p) && rt.space(Ms@x) })
+        first(S.avail, \(x) { val I = Ms@(x.id) ; I.place == place && I.can(p) && rt.space(I) })
     }
 
     ;; One frame of the planet, or of its spaceport (PlanetPanel::Step,
@@ -117,7 +146,7 @@ task Game (S) {
         if k == nil {
             val p = W.planets@(S.planet)
             loop _, x in S.avail {
-                val I = Ms@x
+                val I = Ms@(x.id)
                 if I.place == place && I.can(p) && !rt.space(I) && I.blocked {
                     throw :error, "a blocked offer (" ++ I.name ++ "): not in the port yet"
                 }
@@ -130,10 +159,20 @@ task Game (S) {
     ;; ends (declined or deferred: it forgets itself, rt.declined); at
     ;; once if that happened as it was spawned.
     val task Offer (k) {
-        val id = vector.remove(S.avail, k)
-        val I = Ms@id
+        val a = vector.remove(S.avail, k)
+        val I = Ms@(a.id)
         val dest = I.dest || S.planet
-        val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=I.subs(), pay=rt.payment(I, S.system, dest)])
+        val subs = I.subs()
+        ;; NPC::Instantiate: <npc> is the first ship of an NPC, and the
+        ;; last NPC with ships is the one the texts of the mission take.
+        loop _, N in a.npcs {
+            if #N.ships > 0 {
+                val x = N.ships@0
+                vector.insert(subs, 0, ["<npc>", x.name])
+                vector.insert(subs, 0, ["<npc model>", (_G.Sh.models@(x.model)).name])
+            }
+        }
+        val m = vector.insert(S.missions, [id=a.id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=subs, pay=rt.payment(I, S.system, dest), npcs=a.npcs])
         val t = spawn @missions I.task(m)
         await @t ::active::
     }
@@ -258,6 +297,11 @@ loop {
                     :spaceport   => emit :cmd.spaceport
                     :choose      => emit :choice [to.number(arg)]
                     :cond        => print(arg ++ " = " ++ to.string(rt.get(rt.tag("c_", arg))))
+                    :scan        => ship(S, arg)
+                    :board       => ship(S, "board " ++ arg)
+                    :assist      => ship(S, "assist " ++ arg)
+                    :disable     => ship(S, "disable " ++ arg)
+                    :destroy     => ship(S, "destroy " ++ arg)
                     else          => throw :error, "unknown command"
                 }
                 emit :settle
