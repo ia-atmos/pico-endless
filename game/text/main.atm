@@ -55,14 +55,13 @@ task Game (S) {
     val W = _G.W
     pin missions = tasks()
 
-    ;; Each mission and its task. A save (:save) takes where each task is
-    ;; (data.at), into the mission.
-    pin live = []
+    ;; Each mission is a task of the pool, with its record (pub.m). A save
+    ;; (:save) takes where each one is (data.at), into the record.
     spawn {
         loop {
             await :save
-            loop _, x in live {
-                set x.m.at = data.at(x.t)
+            loop t in missions {
+                set t.m.at = data.at(t)
             }
         }
     }
@@ -135,9 +134,8 @@ task Game (S) {
         val I = Ms@id
         val dest = I.dest || S.planet
         val m = vector.insert(S.missions, [id=id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=I.subs(), pay=rt.payment(I, S.system, dest)])
-        val x = vector.insert(live, [m=m])
-        set x.t = spawn @missions I.task(m)
-        await @(x.t) ::active::
+        val t = spawn @missions I.task(m)
+        await @t ::active::
     }
 
     ;; The frames after each command (:settle), until one offers nothing.
@@ -156,36 +154,12 @@ task Game (S) {
 
     ;; The missions of a loaded game: each resumes at its own path.
     loop _, m in S.missions {
-        val T = (Ms@(m.id)).task
-        val x = vector.insert(live, [m=m])
-        set x.t = spawn @missions T(m)
+        spawn @missions (Ms@(m.id)).task(m)
     }
 
     goto S.at
     ::play::
     loop {
-        ;; IN FLIGHT
-        par :any {
-            loop {
-                val e = await :cmd.jump
-                set S.system = e@0
-                day()
-                print("== " ++ (W.systems@(S.system)).name)
-                emit :enter [S.system]
-            }
-        } with {
-            val e = await :cmd.land
-            set S.planet = e@0
-            set S.system = (W.planets@(S.planet)).sys
-        }
-
-        ;; LANDING (PlayerInfo::Land): the authorities, the missions,
-        ;; then new ones.
-        print("== landed on " ++ (W.planets@(S.planet)).name)
-        rt.fine(W.planets@(S.planet))
-        emit :land [S.planet]
-        create()
-
         ;; LANDED: the only place where a game is saved. The planet, then
         ;; maybe its spaceport, until the take-off.
         ;; A conversation that ends in a launch (launch, flee, depart)
@@ -212,10 +186,35 @@ task Game (S) {
                 await Offer(k)
             }
         }
+
+        ;; IN FLIGHT: on no planet, as PlayerInfo::TakeOff leaves it (no
+        ;; `flagship planet`; see doc/doubts.md, D2).
+        ::flight::
+        set S.planet = nil
         vector.clear(S.avail)
-        set S.planet = nil              ;; in flight: no `flagship planet`
         day()
         print("== departed")
+        par :any {
+            loop {
+                val e = await :cmd.jump
+                set S.system = e@0
+                day()
+                print("== " ++ (W.systems@(S.system)).name)
+                emit :enter [S.system]
+            }
+        } with {
+            val e = await :cmd.land
+            set S.planet = e@0
+            set S.system = (W.planets@(S.planet)).sys
+        }
+
+        ;; LANDING (PlayerInfo::Land): the authorities, the missions,
+        ;; then new ones.
+        ::landing::
+        print("== landed on " ++ (W.planets@(S.planet)).name)
+        rt.fine(W.planets@(S.planet))
+        emit :land [S.planet]
+        create()
     }
 }
 

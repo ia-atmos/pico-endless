@@ -547,7 +547,7 @@ def draws(m):
     return out
 
 def task(m, convs):
-    L = ["goto m.at"]
+    L = ["set pub.m = m", "goto m.at"]
     # OFFER: a conversation, a dialog to accept or decline, or nothing.
     off = m["on"].get("offer")
     # Its effects happen as it opens (MissionAction::Do), before the answer.
