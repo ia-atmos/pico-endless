@@ -217,6 +217,23 @@ class Ships:
             self.inline.append(s)
         return ":" + fk
 
+    def cargo(self, node):
+        """The cargo settings of an NPC (FleetCargo::Load), for its ships."""
+        cargo, comms, shops = 3, None, None
+        for k in node.kids:
+            t = k.toks
+            if t[0] == "cargo" and len(t) == 2:
+                cargo = int(float(t[1]))
+            elif t[0] == "commodities":
+                comms = len(t) - 1
+            elif t[0] == "outfitters":
+                shops = [self.shop(x, k) for x in t[1:]]
+            else:
+                self.die(k, "unknown part of cargo settings")
+        return ("[cargo=%d, commodities=%s, shops=%s]"
+                % (cargo, comms if comms is not None else "nil",
+                   "&[%s]" % ", ".join(shops) if shops is not None else "nil"))
+
     def size(self, fk):
         """The most ships that a fleet may place."""
         return self.sizes[fk.lstrip(":")]

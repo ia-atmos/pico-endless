@@ -631,32 +631,132 @@ func npcs (I, from, into) {
                 place1(sy, !N.derelict, period)
             }
         }
+        ;; Their cargo, if the NPC says it (FleetCargo::SetCargo).
+        if N.cargo {
+            loop _, x in ships {
+                load(N.cargo, _G.Sh.models@(x.model), x.sys)
+            }
+        }
         loop _, n in N.draws {
             int(n)
         }
-        vector.insert(out, [ships=ships])
+        ;; Spawned at once with no `to spawn` (NPC::Load); tested at the
+        ;; accept (spawning).
+        vector.insert(out, [ships=ships, spawned=(N.spawn == nil), despawned=false])
     }
     out
 }
 
-;; `evade`: no ship of the NPC where the player is (NPC::HasSucceeded).
-func away (m, n) {
+;; FLIGHT (doc/flight-labels.md)
+
+;; NPC::UpdateSpawning: once passed, each condition stays passed; the
+;; despawn is tested only once spawned. Data of the NPC, as the game
+;; keeps and saves them.
+func spawning (m) {
+    loop i, n in m.npcs {
+        val N = (_G.Ms@(m.id)).npcs@i
+        if !n.spawned {
+            set n.spawned = N.spawn()
+        }
+        if n.spawned && N.despawn && !n.despawned {
+            set n.despawned = N.despawn()
+        }
+    }
+}
+func spawnings () {
+    loop _, m in _G.S.missions {
+        spawning(m)
+    }
+}
+
+;; In flight (NPC::ShouldSpawn).
+func flying (n) {
+    n.spawned && !n.despawned
+}
+
+;; Destroyed or captured: no longer counts.
+func gone (x) {
+    x.acts@(:destroy) || x.acts@(:capture)
+}
+
+;; Disabled, or derelict and not assisted: it cannot move.
+func stuck (N, x) {
+    x.acts@(:disable) || (N.derelict && !x.acts@(:assist))
+}
+
+;; NPC::HasFailed: in flight, a ship destroyed that had to be saved, or
+;; with an action still to do.
+func lost1 (m, n) {
     val N = (_G.Ms@(m.id)).npcs@n
-    loop _, x in (m.npcs@n).ships {
-        ;; Destroyed or captured: no longer counts. Disabled, or derelict
-        ;; and not assisted: it cannot follow.
-        val gone = x.acts@(:destroy) || x.acts@(:capture)
-        val still = x.acts@(:disable) || (N.derelict && !x.acts@(:assist))
-        if !gone && !still && x.sys == _G.S.system {
+    val it = m.npcs@n
+    if !flying(it) {
+        return false
+    }
+    loop _, x in it.ships {
+        if x.acts@(:destroy) {
+            if N.save {
+                return true
+            }
+            loop _, a in N.acts {
+                if !x.acts@a {
+                    return true
+                }
+            }
+        }
+    }
+    false
+}
+func lost (m) {
+    loop n, _ in m.npcs {
+        if lost1(m, n) {
+            return true
+        }
+    }
+    false
+}
+
+;; `accompany` (want) or `evade` (not want), NPC::HasSucceeded: every ship
+;; that counts is where the player is and can move, or not so. An NPC not
+;; in flight is ignored.
+func here (m, n, want) {
+    val N = (_G.Ms@(m.id)).npcs@n
+    val it = m.npcs@n
+    if !flying(it) {
+        return true
+    }
+    if lost1(m, n) {
+        return false
+    }
+    loop _, x in it.ships {
+        if !gone(x) && ((x.sys == _G.S.system && !stuck(N, x)) != want) {
             return false
         }
     }
     true
 }
 
+;; F1: an escort in flight that can move jumps with the player.
+func follow (from, into) {
+    loop _, m in _G.S.missions {
+        loop i, it in m.npcs {
+            val N = (_G.Ms@(m.id)).npcs@i
+            if N.escort && flying(it) {
+                loop _, x in it.ships {
+                    if x.sys == from && !gone(x) && !stuck(N, x) {
+                        set x.sys = into
+                    }
+                }
+            }
+        }
+    }
+}
+
 ;; What the player did to a ship of a mission (NPC::Do: its shipEvents,
-;; saved with it).
+;; saved with it). An assist repairs it.
 func record (x, act) {
+    if act == :assist {
+        set x.acts@(:disable) = nil
+    }
     set x.acts@act = true
 }
 
@@ -674,6 +774,7 @@ func forget (m) {
 func accepted (m) {
     add(counter(m, "offered"), 1)
     add(counter(m, "active"), 1)
+    spawning(m)
     print("[accepted] " ++ sub(m, (_G.Ms@(m.id)).title))
 }
 func declined (m) {
@@ -715,7 +816,7 @@ func completed (m) {
 }
 
 [
-    key=key, near=near, away=away, record=record, payment=payment, credits=credits, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
+    key=key, near=near, here=here, lost=lost, spawning=spawning, spawnings=spawnings, flying=flying, follow=follow, record=record, payment=payment, credits=credits, tag=totag, get=get, has=has, landed=landed, set=cset, add=add, random=random,
     seed=seed, int=int, div=div, mod=mod, real=real, inst=inst, fine=fine, offer=offer,
     any=any, isin=isin, say=say, dialog=dialog, options=options,
     log=log, logx=logx, pay=pay, event=event, happen=happen, change=change, gov=gov, unmark=unmark, forget=forget,

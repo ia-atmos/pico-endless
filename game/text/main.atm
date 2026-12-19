@@ -69,11 +69,11 @@ func ship (S, arg) {
     throw :error, "unknown command"
 }
 
-;; `ships`: the ships of the missions, name, model and system.
+;; `ships`: the ships of the missions in flight, name, model and system.
 func ships (S) {
     loop _, m in S.missions {
         loop _, N in m.npcs {
-            loop _, x in N.ships {
+            loop _, x in (if rt.flying(N) => N.ships => []) {
                 print("[ship] " ++ x.name ++ " (" ++ (_G.Sh.models@(x.model)).name ++ ") in " ++ (_G.W.systems@(x.sys)).name)
             }
         }
@@ -260,15 +260,18 @@ task Game (S) {
         ::flight::
         set S.planet = nil
         vector.clear(S.avail)
+        rt.spawnings()                  ;; Engine::Place
         day()
         print "== departed"
         par :any {
             loop {
                 val e = await :cmd.jump
+                val from = S.system
                 set S.system = e@0
                 day()
                 print("== " ++ (W.systems@(S.system)).name)
                 emit :enter [S.system]
+                rt.follow(from, S.system)
             }
         } with {
             val e = await :cmd.land
@@ -281,7 +284,11 @@ task Game (S) {
         ::landing::
         print("== landed on " ++ (W.planets@(S.planet)).name)
         rt.fine(W.planets@(S.planet))
+        rt.spawnings()
         emit :land [S.planet]
+        ;; PlayerInfo::StepMissions checks again what the first pass
+        ;; changed: failed or done, with no visit.
+        emit :land.again [S.planet, true]
         create()
     }
 }
@@ -305,6 +312,7 @@ loop {
     ;; A loaded game lands again (PlayerInfo::Land, freshlyLoaded): the
     ;; missions fail or end, with no visit, no check, no new missions.
     emit :land [S.planet, true]
+    emit :land.again [S.planet, true]
     emit :settle
     val more = loop {
         val line = io.read()

@@ -18,6 +18,7 @@ ES, OUT, FILE = sys.argv[1], sys.argv[2], sys.argv[3]
 WANT = sys.argv[4:]
 ENDS = {"accept", "decline", "defer", "launch", "flee", "depart", "die", "explode"}
 dropped = []
+MARKED = set()
 
 def die(node, msg):
     raise SystemExit("%s: %s: %r" % (node.at(), msg, node.toks))
@@ -347,7 +348,7 @@ def text_of(n, toks, draws=None):
 def effects(m, nodes):
     """The effects of an action, in the order of GameAction::Do: logs, the
     payment, events, then conditions."""
-    log, special, pay, ev, cnd = [], {}, [], [], []
+    log, special, pay, ev, cnd, other = [], {}, [], [], [], []
     for n in nodes:
         t = n.toks
         if t[0] == "log" and len(t) == 2:
@@ -384,6 +385,12 @@ def effects(m, nodes):
             cnd.append("rt.outfit(%s, %s)" % (s(t[1]), t[2]))
         elif t[0] == "unmark" and len(t) == 2:
             cnd.append("rt.unmark(m, %s)" % system(n, t[1]))
+        elif t[0] == "fail" and len(t) == 2:
+            # Marks another mission failed (GameAction::Do): it is removed
+            # at the next check of the missions (PlayerInfo::StepMissions).
+            if t[1] not in WANT:
+                die(n, "a mission not converted")
+            other.append("emit @:global :mark [:m_%s]" % key(t[1]))
         elif t == ["fail"] and m.get("failing"):
             # Marks the mission failed (GameAction::Do, last): the task
             # goes to ::failing:: after the accept (task()).
@@ -391,7 +398,7 @@ def effects(m, nodes):
         else:
             die(n, "unknown effect")
     log += [special[k] for k in sorted(special, key=lambda k: (k[0].encode(), k[1].encode()))]
-    return log + pay + ev + cnd
+    return log + pay + ev + cnd + other
 
 def action(m, n, convs, ui=True):
     """An action that is not the offer, as MissionAction::Do: its dialog or
@@ -587,8 +594,8 @@ ACTS = {"scan outfits": "scan_outfits", "scan cargo": "scan_cargo", "board": "bo
 def npc(m, node):
     """An NPC block (NPC::Load): its objectives, its fleets, where it is."""
     N = dict(acts=[], evade=False, accompany=False, save=False, fleets=[], sys="nil",
-             entering=False, derelict=False, conv=None, dialog=None, at=node, period="nil",
-             ships=[], near="nil", draws=[])
+             entering=False, derelict=False, escort=False, conv=None, dialog=None, at=node,
+             period="nil", ships=[], near="nil", draws=[], spawn="nil", despawn="nil", cargo="nil")
     for t in node.toks[1:]:
         if t in ACTS:
             N["acts"].append(ACTS[t])
@@ -596,8 +603,6 @@ def npc(m, node):
             N[t] = True
         else:
             die(node, "an unknown objective of an NPC")
-    if N["accompany"] or N["save"]:
-        die(node, "accompany and save: ships that follow the player (next block)")
     for k in node.kids:
         t = k.toks
         if t[0] == "government" and len(t) == 2:
@@ -608,6 +613,15 @@ def npc(m, node):
                 die(k, "a personality with a confusion of its own")
             N["entering"] = "entering" in ps
             N["derelict"] = "derelict" in ps
+            # Follows the player (doc/flight-labels.md, F1).
+            N["escort"] = "escort" in ps
+        elif t in (["to", "spawn"], ["to", "despawn"]):
+            # NPC::UpdateSpawning: tested at the accept, the landings, the
+            # take offs and after an `on enter` (rt.spawning).
+            N[t[1]] = "\\() { %s }" % cond(k.kids)
+        elif t == ["cargo settings"]:
+            # FleetCargo::SetCargo for each ship, after they are placed.
+            N["cargo"] = ships.cargo(k)
         elif t[0] == "system" and len(t) == 2 and not k.kids:
             N["sys"] = ":dest" if t[1] == "destination" else system(k, t[1])
         elif t[0] == "system" and len(t) == 1:
@@ -646,17 +660,21 @@ def npc(m, node):
             text_of(k, t[1:], N["draws"])
         else:
             die(k, "unknown part of an NPC")
+    if N["cargo"] != "nil" and N["fleets"]:
+        die(node, "cargo settings of an NPC with fleets (their cargo is loaded twice)")
     # Each ship, each action: a branch of the mission (doc/npc-labels.md).
     # Where the number of ships is drawn, a branch for each ship it may
     # have; that of a ship not drawn passes at once.
     return N
 
 def npc_info(N):
-    return ("[fleets=&[%s], ships=&[%s], sys=%s, near=%s, entering=%s, derelict=%s, evade=%s, period=%s, draws=&[%s]]"
+    b = lambda v: "true" if v else "false"
+    return ("[fleets=&[%s], ships=&[%s], sys=%s, near=%s, entering=%s, derelict=%s, evade=%s, period=%s, draws=&[%s],\n"
+            "         escort=%s, save=%s, accompany=%s, acts=&[%s], cargo=%s, spawn=%s, despawn=%s]"
             % (", ".join(N["fleets"]), ", ".join("[model=:%s, name=%s]" % (md, s(n)) for md, n in N["ships"]),
-               N["sys"], N["near"], "true" if N["entering"] else "false",
-               "true" if N["derelict"] else "false", "true" if N["evade"] else "false", N["period"],
-               ", ".join(map(str, N["draws"]))))
+               N["sys"], N["near"], b(N["entering"]), b(N["derelict"]), b(N["evade"]), N["period"],
+               ", ".join(map(str, N["draws"])), b(N["escort"]), b(N["save"]), b(N["accompany"]),
+               ", ".join(":" + a for a in N["acts"]), N["cargo"], N["spawn"], N["despawn"]))
 
 # The order of the actions in Mission::Instantiate: of the enum Trigger.
 TRIGGERS = ["complete", "offer", "accept", "decline", "fail", "abort", "defer",
@@ -763,12 +781,24 @@ def task(m, convs):
         return "task M_%s (m) {\n%s\n}\n" % (m["key"], "\n".join("    " + l for l in L))
     L += ["par :any {"]
     B = []
-    if m["fail"]:
-        # `to fail`, as the game checks it at a landing, before it completes
-        # or visits (PlayerInfo::Land): Mission::Do(FAIL), its counters, then
-        # its action. The first branch, so that it goes before them.
-        B += ["::fail::", "loop {", "    await :land", "    until %s" % cond(m["fail"]), "}",
-              "rt.failed(m)"]
+    # Failed (Mission::IsFailed), as the game checks it at a landing, before
+    # it completes or visits (PlayerInfo::StepMissions): `to fail`, a ship
+    # lost (NPC::HasFailed), or marked by another mission's action.
+    # Mission::Do(FAIL), its counters, then its action. The first branch,
+    # so that it goes before them.
+    lose = [i for i, N in enumerate(m["npcs"]) if N["save"] or N["acts"]]
+    fails = ([cond(m["fail"])] if m["fail"] else []) + (["rt.lost(m)"] if lose else [])
+    if fails or m["name"] in MARKED:
+        B += ["::fail::"]
+        loop = ["loop {", "    await :land", "    until %s" % " || ".join(fails), "}"]
+        if m["name"] in MARKED:
+            mark = ["await :mark &[:m_%s]" % m["key"], "::marked::", "await :land"]
+            B += ["par :any {"] + ["    " + l for l in loop] + ["} with {"] if fails else []
+            B += [("    " if fails else "") + l for l in mark]
+            B += ["}"] if fails else []
+        else:
+            B += loop
+        B += ["rt.failed(m)"]
         if "fail" in m["on"]:
             B += action(m, m["on"]["fail"], convs)
         B += [":fail", "} with {"]
@@ -821,10 +851,11 @@ def task(m, convs):
     has = cond(m["complete"])
     for o, k in m["outfits"]:
         has += " && rt.outfits(%s) >= %d" % (s(o), k)
-    # An NPC to evade: none of its ships where the player is.
+    # An NPC to evade: none of its ships where the player is; to
+    # accompany: all of them (NPC::HasSucceeded).
     for i, N in enumerate(m["npcs"]):
-        if N["evade"]:
-            has += " && rt.away(m, %d)" % i
+        if N["evade"] or N["accompany"]:
+            has += " && rt.here(m, %d, %s)" % (i, "true" if N["accompany"] else "false")
     B += ["::ret::", "loop {", "    val e = await :land &[%s]" % dest, "    until %s" % has]
     if visit:
         B += ["    if !e@1 {"] + ["        " + l for l in visit] + ["    }"]
@@ -839,6 +870,8 @@ def task(m, convs):
         for i, (sy, node) in enumerate(m["enter"]):
             L += ["        await :enter &[%s]" % sy]
             L += ["        " + l for l in action(m, node, convs)]
+            # Mission::Do(ShipEvent): the NPCs spawn or despawn after it.
+            L += ["        rt.spawning(m)"]
             L += ["        ::e%d::" % i, "    } with {"]
         L += ["        await :never", "    }"]
     L.append("}")
@@ -884,6 +917,15 @@ def main():
     write_events()
     nodes = {n.toks[1]: n for n in read(os.path.join(ES, "data", FILE)) if n.toks[0] == "mission"}
     ms, convs, tasks = [], [], []
+    # The missions that another one fails (`fail "<name>"`).
+    def fails(n):
+        for k in n.kids:
+            if k.toks[0] == "fail" and len(k.toks) == 2:
+                MARKED.add(k.toks[1])
+            fails(k)
+    for name in WANT:
+        if name in nodes:
+            fails(nodes[name])
     for name in WANT:
         if name not in nodes:
             raise SystemExit("no mission %r in %s" % (name, FILE))
