@@ -1,0 +1,59 @@
+seed 1
+depart
+land Zug
+depart
+jump Zubenelgenubi
+jump Sabik
+land Longjump
+spaceport
+depart
+jump Aldhibain
+jump Sabik
+jump Aldhibain
+jump Sabik
+land Longjump
+cond event: initial deployment 4
+spaceport
+choose 1
+cond FW Recon 0: active
+depart
+jump Aldhibain
+land Glaze
+cond FW Recon 0: done
+spaceport
+choose 1
+choose 1
+cond FW Recon 1: active
+ships
+depart
+scan outfits R.N.S. Mafadi
+choose 1
+land Glaze
+cond FW Recon 1: done
+spaceport
+choose 1
+cond FW Recon 2: active
+ships
+depart
+jump Kornephoros
+jump Wei
+jump Alioth
+jump Holeb
+jump Rutilicus
+jump Menkent
+ships
+scan outfits R.N.S. Ossa
+scan outfits R.N.S. Raleigh
+scan outfits R.N.S. Olympus
+scan outfits R.N.S. Wood
+land New Austria
+reload
+depart
+jump Cebalrai
+jump Kaus Borealis
+jump Alnasl
+jump Wei
+jump Kornephoros
+jump Aldhibain
+land Glaze
+cond FW Recon 2: done

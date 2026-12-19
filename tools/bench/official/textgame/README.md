@@ -36,4 +36,5 @@ also draws in the game: news in the spaceport, the economy of a day,
 fleets in flight. The ships of missions are created (and draw) as the
 game creates them; what the player does to one is a command
 (`scan outfits <name>`, `scan cargo`, `board`, `assist`, `disable`,
-`destroy`), passed to the game as a `ShipEvent` of the flagship.
+`destroy`), passed to the game as a `ShipEvent` of the flagship;
+`ships` lists them (name, model, system).

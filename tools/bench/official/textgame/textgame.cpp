@@ -339,6 +339,15 @@ int main(int argc, char *argv[])
 				Fail("no such ship");
 			player->HandleEvent(ShipEvent(player->FlagshipPtr(), target, type), ui);
 		}
+		else if(cmd == "ships")
+		{
+			// The ships of the missions: name, model and system.
+			for(const Mission &mission : player->Missions())
+				for(const NPC &npc : mission.NPCs())
+					for(const shared_ptr<Ship> &ship : npc.Ships())
+						TextLog::Line("[ship] " + ship->GivenName() + " (" + ship->DisplayModelName() + ") in "
+							+ (ship->GetSystem() ? ship->GetSystem()->DisplayName() : string("none")));
+		}
 		else if(cmd == "wait")
 		{
 			for(int i = stoi(arg); i > 0; --i)

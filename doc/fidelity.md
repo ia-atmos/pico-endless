@@ -17,7 +17,17 @@ comparison (`tst/missions/known.sed`):
   addresses of the systems in memory (a `set` of pointers), which the
   data does not tell; the port lists them in the order of the data.
 
-Left out of both (#28): mission NPCs, news, the economy of a day.
+Left out of both (#28): news, the economy of a day, flight. The ships of
+missions are created with the draws of the game (`NPC::Instantiate`:
+variant, center, names, place, cargo, crew), and then stay where they
+were placed: none moves, follows or attacks, so `evade` holds as soon as
+the player leaves their system. What the player does to them is a
+command (`scan`, `board`, `assist`, `disable`, `destroy`).
+
+Not yet in the port (the converter fails on them): `accompany` and
+`save` objectives, ships drawn from a named fleet with objectives
+(`one`, `count`), `confusion` in a personality. `<npc>` in a mission's
+text is the first ship of the last `npc`, as in the game.
 
 Left out of the port, and not reached by the tests:
 

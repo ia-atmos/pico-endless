@@ -70,7 +70,10 @@ in a task: one per waypoint (`::w0::`...) and per `on enter`
 `seed N`, `jump System`, `land Planet` (of the current system),
 `depart`, `spaceport`, `choose N` (an option of a conversation; for an
 offer in a dialog, 1 accepts and 2 declines), `cond Name` (prints a
-condition), `save` (writes the state to `$SAVE`), `reload` (saves, ends
+condition), `ships` (the ships of the missions: name, model, system),
+`scan outfits Name`, `scan cargo Name`, `board Name`, `assist Name`,
+`disable Name`, `destroy Name` (what the flagship does to a ship of a
+mission), `save` (writes the state to `$SAVE`), `reload` (saves, ends
 every task, and starts again from the file). A game starts from
 `$START` (default `gen/start.atm`): a saved game of the official game,
 converted by `tools/convert/start.py` (the pilot, the date, the planet,

@@ -70,6 +70,17 @@ func ship (S, arg) {
     throw :error, "unknown command"
 }
 
+;; `ships`: the ships of the missions, name, model and system.
+func ships (S) {
+    loop _, m in S.missions {
+        loop _, N in m.npcs {
+            loop _, x in N.ships {
+                print("[ship] " ++ x.name ++ " (" ++ (_G.Sh.models@(x.model)).name ++ ") in " ++ (_G.W.systems@(x.sys)).name)
+            }
+        }
+    }
+}
+
 func first (xs, f) {
     loop i, x in xs {
         if f(x) {
@@ -297,6 +308,7 @@ loop {
                     :spaceport   => emit :cmd.spaceport
                     :choose      => emit :choice [to.number(arg)]
                     :cond        => print(arg ++ " = " ++ to.string(rt.get(rt.tag("c_", arg))))
+                    :ships       => ships(S)
                     :scan        => ship(S, arg)
                     :board       => ship(S, "board " ++ arg)
                     :assist      => ship(S, "assist " ++ arg)
