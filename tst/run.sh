@@ -15,13 +15,20 @@ ROOT=$(cd .. && pwd)
 . tools/env.sh
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-MS="Pact Recon 0|Pact Recon 1|Pact Recon 2|Pact Recon 3|Pact Questioning|FW Katya 1|FW Katya 1B|FW Katya Alt 2|FW Katya 2|FW Katya 2B|FW Katya 2C|FW Katya 3|FW Katya 4|FW Katya 5|FW Katya 5B|FW Katya 5C|FW Katya 6|FW Katya 6B|FW Katya 6C|FW Katya 7|FW Katya 7B|FW Katya 7C|FW Commitment|Rescue Katya 1|Rescue Katya 2|FW Recon 0|FW Recon 1|FW Recon 2|FW Recon 3|FW Recon 3B|FW Bounty 1|FW Bounty 2|FW Bounty 3|FW Escort 0|FW Escort Second Chance|FW Katya Failed|FW License Fix|FW Katya 1C|Defend Sabik"
+MS="Pact Recon 0|Pact Recon 1|Pact Recon 2|Pact Recon 3|Pact Questioning|FW Katya 1|FW Katya 1B|FW Katya Alt 2|FW Katya 2|FW Katya 2B|FW Katya 2C|FW Katya 3|FW Katya 4|FW Katya 5|FW Katya 5B|FW Katya 5C|FW Katya 6|FW Katya 6B|FW Katya 6C|FW Katya 7|FW Katya 7B|FW Katya 7C|FW Commitment|Rescue Katya 1|Rescue Katya 2|FW Recon 0|FW Recon 1|FW Recon 2|FW Recon 3|FW Recon 3B|FW Bounty 1|FW Bounty 2|FW Bounty 3|FW Escort 0|FW Escort: Escorts|FW Escort 1|FW Escort Second Chance|FW Katya Failed|FW License Fix|FW Katya 1C|Defend Sabik"
 ORACLE=tools/bench/official/textgame
 
 IFS='|'
+[ -x "$ES/build/rel/es-textgame" ] && oracle=yes || oracle=
+# The links of each system in the order of the game (doc/doubts.md, D5),
+# with these missions: the oracle writes them again, the same.
+export LINKS=tst/missions/links.txt
+if [ "$oracle" ]; then
+    echo links | sh "$ORACLE/run.sh" tst/missions/start.txt $MS | grep -v '^>' > "$TMP/links.txt"
+    cmp "$TMP/links.txt" "$LINKS" || { echo "FAIL links: the oracle gives another order"; exit 1; }
+fi
 python3 tools/convert/missions.py "$ES" game/text/gen \
     "human/free worlds 0 prologue.txt" $MS 2>/dev/null
-[ -x "$ES/build/rel/es-textgame" ] && oracle=yes || oracle=
 for p in tst/missions/*.plan; do
     n=$(basename "$p" .plan)
     s=tst/missions/$n.script

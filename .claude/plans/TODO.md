@@ -64,10 +64,15 @@ M0 to M6; the documents of `doc/`.
   days and different things to change; salaries paid each day; `credits`
   as a condition; `evade` counts the ships destroyed, disabled or
   derelict, from what the player did to each, `x.acts`): sabik, 1648
-  draws equal. The prologue but the Escort missions is done. Next: the
-  Escort missions (`accompany`, `save`: the ships go with the player,
-  flight, #28) (`accompany`, `save`, entering ships; flight is
-  #28). Table and skeleton: `doc/npc-labels.md`.
+  draws equal. The Escort missions: flight of the escorts by a rule of
+  both (F1, `doc/flight-labels.md`; D4, D5 in `doc/doubts.md`). FW
+  Escort: Escorts and FW Escort 1 (escort1: the convoy and the militia
+  follow to Wayfarer; `to spawn`, `to despawn`, `accompany`, `save`,
+  entering pirates from a link in the order of the oracle, `links.txt`;
+  missions offered once go first in the list; a conversation with
+  nothing to choose lets the next offer come in the same frame). Next:
+  Escort 1 failed or left behind, 1B (`cargo settings`), 2, 2B (`fail`
+  of Escorts at the completion), 3 (a derelict to assist and bring).
   What the other 40 need, by count of missions: `npc` 39 (ships, fleets,
   objectives), `to fail` 32, `passengers` 16 (bunks: `CanAccept`, and
   the blocked message), `on decline` 16, `on fail` 12, `on abort` 11,

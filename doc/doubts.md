@@ -65,3 +65,23 @@ the choice, why.
   oracle's `disable`, `assist` and `destroy` now change the ship as
   well (disabled, repaired, destroyed), so that the oracle knows if it
   can follow.
+
+## D5. The order of the links of a system
+
+- **What.** A ship that enters a system (`personality entering`,
+  Fleet::Enter) comes from one of its links, drawn by index among
+  `System::Links()`, a `std::set` of pointers: the order is the one in
+  which the game allocated the systems, not that of the data. Read from
+  the data (the order of first mention, in the order the game loads the
+  files) it is right for 565 of 694 systems; the rest depends on the
+  allocator. It also changes with the missions that the data keeps (the
+  oracle keeps only the converted ones).
+- **Options.** (a) Leave out entering ships from a system of more than
+  one link; (b) take the order from the oracle, with the same missions,
+  as a file of the tests (`tst/missions/links.txt`, the command `links`
+  of the text game), which `tst/run.sh` writes again and compares;
+  (c) the order of the data, wrong where the allocator differs.
+- **Choice.** (b): the port follows the order that the game had in the
+  run it is compared with; the file is an order of names, no text of the
+  game. With all the missions of the game the order would be another:
+  no port can know it without running the game.

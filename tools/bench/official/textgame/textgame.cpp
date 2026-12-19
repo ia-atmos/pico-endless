@@ -370,6 +370,18 @@ int main(int argc, char *argv[])
 							TextLog::Line("[ship] " + ship->GivenName() + " (" + ship->DisplayModelName() + ") in "
 								+ (ship->GetSystem() ? ship->GetSystem()->DisplayName() : string("none")));
 		}
+		else if(cmd == "links")
+		{
+			// The links of each system in the order of the game, by pointer
+			// (System::Links is a set of pointers): what a draw among them picks.
+			for(const auto &it : GameData::Systems())
+			{
+				string out = it.first + ":";
+				for(const System *link : it.second.Links())
+					out += " " + link->TrueName() + ";";
+				TextLog::Line(out);
+			}
+		}
 		else if(cmd == "wait")
 		{
 			for(int i = stoi(arg); i > 0; --i)

@@ -20,12 +20,18 @@ comparison (`tst/missions/known.sed`):
 Left out of both (#28): news, the economy of a day, flight. The ships of
 missions are created with the draws of the game (`NPC::Instantiate`:
 variant, center, names, place, cargo, crew), and then stay where they
-were placed: none moves, follows or attacks, so `evade` holds as soon as
-the player leaves their system. What the player does to them is a
-command (`scan`, `board`, `assist`, `disable`, `destroy`).
+were placed: none moves or attacks, so `evade` holds as soon as the
+player leaves their system. The one exception is a rule of both, F1 of
+`flight-labels.md`: an `escort` that can move jumps with the player. What
+the player does to them is a command (`scan`, `board`, `assist`,
+`disable`, `destroy`); in the oracle `disable`, `assist` and `destroy`
+also change the ship. A ship that enters a system comes from a link in
+the order of the oracle's run (`doubts.md`, D5). The missions are
+checked twice at each landing, as PlayerInfo::StepMissions does; the
+port goes through them in the order they were accepted, the game the
+newest first (none of the tests shows the difference).
 
-Not yet in the port (the converter fails on them): `accompany` and
-`save` objectives, ships drawn from a named fleet with objectives
+Not yet in the port (the converter fails on them): ships drawn from a named fleet with objectives
 (`one`, `count`), `confusion` in a personality. `<npc>` in a mission's
 text is the first ship of the last `npc`, as in the game. A location
 filter of an NPC is only `near`. A command acts on a ship wherever the

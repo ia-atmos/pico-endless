@@ -177,7 +177,8 @@ task Game (S) {
 
     ;; An offer ends when the mission reaches ::active:: (accepted), or
     ;; ends (declined or deferred: it forgets itself, rt.declined). With
-    ;; no conversation or dialog, that happened as it was spawned.
+    ;; no conversation or dialog, that happened as it was spawned. It
+    ;; gives whether it waited for a command.
     val task Offer (k) {
         val a = vector.remove(S.avail, k)
         val I = Ms@(a.id)
@@ -192,10 +193,19 @@ task Game (S) {
                 vector.insert(subs, 0, ["<npc model>", (_G.Sh.models@(x.model)).name])
             }
         }
-        val m = vector.insert(S.missions, [id=a.id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=subs, pay=rt.payment(I, S.system, dest), npcs=a.npcs])
+        val m = [id=a.id, at=nil, origin=S.planet, dest=dest, marks=data.copy(I.marks), subs=subs, pay=rt.payment(I, S.system, dest), npcs=a.npcs]
+        ;; A mission that is offered once goes first in the list of the
+        ;; player (PlayerInfo::MissionCallback, Mission::IsUnique).
+        vector.insert(S.missions, (if I.unique => 0 => #S.missions), m)
         val t = spawn @missions I.task(m)
-        if I.ui {
+        ;; Still in its offer (at no label): it waits for the player, and
+        ;; the command that ends it settles. A conversation with nothing
+        ;; to choose has ended, and the next frame comes in this one.
+        if I.ui && data.at(t) == nil {
             await @t ::active::
+            true
+        } else {
+            false
         }
     }
 
@@ -207,9 +217,8 @@ task Game (S) {
             loop {
                 val k = frame(place)
                 until k == nil
-                val ui = (Ms@((S.avail@k).id)).ui
-                await Offer(k)
-                if ui {
+                val waited = await Offer(k)
+                if waited {
                     await :settle
                 }
             }
@@ -247,9 +256,8 @@ task Game (S) {
             loop {
                 val k = offerable(:landing)
                 until k == nil
-                val ui = (Ms@((S.avail@k).id)).ui
-                await Offer(k)
-                if ui {
+                val waited = await Offer(k)
+                if waited {
                     await :settle
                 }
             }

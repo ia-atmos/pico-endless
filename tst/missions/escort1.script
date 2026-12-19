@@ -1,0 +1,23 @@
+seed 1
+depart
+jump Zubenelgenubi
+jump Sabik
+jump Aldhibain
+land Glaze
+depart
+land Glaze
+spaceport
+choose 2
+choose 1
+depart
+jump Sabik
+land Longjump
+ships
+depart
+jump Albaldah
+ships
+jump Albireo
+jump Tarazed
+land Wayfarer
+cond FW Escort 1: done
+ships

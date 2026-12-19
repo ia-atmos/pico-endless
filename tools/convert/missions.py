@@ -149,8 +149,21 @@ def write_world():
         govs = sorted({g.toks[1] for g in everything if g.toks[0] == "government" and len(g.toks) == 2})
         f.write("    ],\n    salaries = &[%s],\n" % ", ".join(":c_" + key("salary: " + g) for g in govs))
         f.write("    systems = [\n")
+        # The links in the order of the game: System::Links is a set of
+        # pointers, in the order the game allocated them, which the data
+        # does not give. The oracle writes it ($LINKS, `links`; see
+        # doc/doubts.md, D5); with no file, the order of the data.
+        order = {}
+        if os.environ.get("LINKS"):
+            with open(os.environ["LINKS"], encoding="utf-8") as lf:
+                for line in lf:
+                    name, rest = line.rstrip("\n").split(": ", 1) if ": " in line else (line.rstrip(":\n"), "")
+                    order[name] = [x.strip() for x in rest.split(";") if x.strip()]
         for n in sorted(systems):
-            ls = ", ".join(":s_" + key(l) for l in systems[n]["links"] if l in systems)
+            ls = order.get(n, systems[n]["links"]) if order else systems[n]["links"]
+            if order and sorted(ls) != sorted(l for l in systems[n]["links"] if l in systems):
+                raise SystemExit("%s: links of %s other than the data's: %s" % (os.environ["LINKS"], n, ls))
+            ls = ", ".join(":s_" + key(l) for l in ls if l in systems)
             f.write("        s_%s = [name=%s, gov=:g_%s, links=&[%s]],\n"
                     % (key(n), s(n), key(systems[n]["gov"]), ls))
         f.write("    ],\n]\n")
@@ -897,18 +910,20 @@ def info(m):
     # offers it, and the next frame comes at once (PlanetPanel::Step).
     off = m["on"].get("offer")
     ui = bool(off) and any(k.toks[0] in ("conversation", "dialog") for k in off.kids)
-    return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s, nb=%s, ui=%s,\n"
+    return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s, nb=%s, ui=%s, unique=%s,\n"
             "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n"
             "        passengers=%d, cargo=%d, payment=&[%d, %d], blocked=%s, clearance=%s,\n"
-            "        npcs=&[%s],\n"
+            "        npcs=%s[%s],\n"
             "        subs=\\() { %s },\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
                "true" if m["minor"] else "false", "true" if m.get("nb") else "false",
-               "true" if ui else "false",
+               "true" if ui else "false", "true" if m["repeat"] == 1 else "false",
                m["dest"][0] if m["dest"] else "nil",
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
                ", ".join(str(d) for d in draws(m)), m["passengers"], m["cargo"],
                m["payment"][0], m["payment"][1], s(m["blocked"]) if m["blocked"] else "nil", "true" if m["clearance"] else "false",
+               # Constant, but for the conditions of spawning (functions).
+               "" if any(N["spawn"] != "nil" or N["despawn"] != "nil" for N in m["npcs"]) else "&",
                ", ".join(npc_info(N) for N in m["npcs"]), subs(m), can))
 
 def main():
