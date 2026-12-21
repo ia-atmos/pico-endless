@@ -36,7 +36,7 @@ the choice, why.
 ## D3. The load landing as a flag in the event
 
 - **What.** A load emits `:land [planet, true]`; a mission does its
-  `on visit` only if `!e@1`. A boolean in the payload selects what a
+  `on visit` only if `!e[1]`. A boolean in the payload selects what a
   mission does.
 - **Options.** (a) Two tags, `:land.load` and `:land.real`, both under
   `:land`; (b) keep the boolean.

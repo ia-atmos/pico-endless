@@ -49,15 +49,15 @@ func load () {
 func ship (S, arg) {
     loop _, a in &[["outfits ", :scan_outfits], ["cargo ", :scan_cargo], ["board ", :board],
                    ["assist ", :assist], ["disable ", :disable], ["destroy ", :destroy]] {
-        val n = #(a@0)
-        if #arg > n && (arg@(0, n) ?? a@0) {
-            val name = arg@(n, #arg)
+        val n = #(a[0])
+        if #arg > n && (arg[0, n] ?? a[0]) {
+            val name = arg[n, #arg]
             loop _, m in S.missions {
                 loop i, N in m.npcs {
                     loop j, x in N.ships {
                         if x.name ?? name {
-                            rt.record(x, a@1)
-                            emit :ship [m.id, i, j, a@1]
+                            rt.record(x, a[1])
+                            emit :ship [m.id, i, j, a[1]]
                             return nil
                         }
                     }
@@ -74,7 +74,7 @@ func ships (S) {
     loop _, m in S.missions {
         loop _, N in m.npcs {
             loop _, x in (if rt.flying(N) => N.ships => []) {
-                print("[ship] " ++ x.name ++ " (" ++ (_G.Sh.models@(x.model)).name ++ ") in " ++ (_G.W.systems@(x.sys)).name)
+                print("[ship] " ++ x.name ++ " (" ++ (_G.Sh.models[x.model]).name ++ ") in " ++ (_G.W.systems[x.sys]).name)
             }
         }
     }
@@ -109,7 +109,7 @@ task Game (S) {
     val func day () {
         set S.day += 1
         loop {
-            until #S.events == 0 || S.events@0.day > S.day
+            until #S.events == 0 || S.events[0].day > S.day
             rt.happen((vector.remove(S.events, 0)).e)
         }
         loop _, c in W.salaries {
@@ -121,26 +121,26 @@ task Game (S) {
     ;; in the order of their names, each new one with its draws; a minor
     ;; one only if it is alone, but for the non-blocking (SortMissions).
     val func create () {
-        val p = W.planets@(S.planet)
+        val p = W.planets[S.planet]
         vector.clear(S.avail)
         loop _, id in Ms.order {
-            val I = Ms@id
+            val I = Ms[id]
             if I.can(p) {
                 ;; Created here (Mission::Instantiate), with its ships.
-                val dest = W.planets@(I.dest || S.planet)
+                val dest = W.planets[I.dest || S.planet]
                 vector.insert(S.avail, [id=id, npcs=rt.inst(I, S.system, dest.sys)])
             }
         }
         var nb = 0
         loop _, x in S.avail {
-            if (Ms@(x.id)).nb {
+            if (Ms[x.id]).nb {
                 set nb += 1
             }
         }
         var i = 0
         loop {
             while #S.avail > 1 + nb && i < #S.avail
-            if (Ms@((S.avail@i).id)).minor {
+            if (Ms[(S.avail[i]).id]).minor {
                 vector.remove(S.avail, i)
             } else {
                 set i += 1
@@ -151,8 +151,8 @@ task Game (S) {
     ;; The first mission of this place that can be offered now
     ;; (PlayerInfo::MissionToOffer): each one asked draws again.
     val func offerable (place) {
-        val p = W.planets@(S.planet)
-        first(S.avail, \(x) { val I = Ms@(x.id) ; I.place == place && I.can(p) && rt.space(I) })
+        val p = W.planets[S.planet]
+        first(S.avail, \(x) { val I = Ms[x.id] ; I.place == place && I.can(p) && rt.space(I) })
     }
 
     ;; One frame of the planet, or of its spaceport (PlanetPanel::Step,
@@ -164,9 +164,9 @@ task Game (S) {
             else => offerable(:spaceport) || offerable(:landing)
         }
         if k == nil {
-            val p = W.planets@(S.planet)
+            val p = W.planets[S.planet]
             loop _, x in S.avail {
-                val I = Ms@(x.id)
+                val I = Ms[x.id]
                 if I.place == place && I.can(p) && !rt.space(I) && I.blocked {
                     throw :error, "a blocked offer (" ++ I.name ++ "): not in the port yet"
                 }
@@ -181,16 +181,16 @@ task Game (S) {
     ;; gives whether it waited for a command.
     val task Offer (k) {
         val a = vector.remove(S.avail, k)
-        val I = Ms@(a.id)
+        val I = Ms[a.id]
         val dest = I.dest || S.planet
         val subs = I.subs()
         ;; NPC::Instantiate: <npc> is the first ship of an NPC, and the
         ;; last NPC with ships is the one the texts of the mission take.
         loop _, N in a.npcs {
             if #N.ships > 0 {
-                val x = N.ships@0
+                val x = N.ships[0]
                 vector.insert(subs, 0, ["<npc>", x.name])
-                vector.insert(subs, 0, ["<npc model>", (_G.Sh.models@(x.model)).name])
+                vector.insert(subs, 0, ["<npc model>", (_G.Sh.models[x.model]).name])
             }
         }
         ;; Offered (PlayerInfo::availableMissions); in the list of the
@@ -226,7 +226,7 @@ task Game (S) {
 
     ;; The missions of a loaded game: each resumes at its own path.
     loop _, m in S.missions {
-        spawn @missions (Ms@(m.id)).task(m)
+        spawn @missions (Ms[m.id]).task(m)
     }
 
     goto S.at
@@ -274,23 +274,23 @@ task Game (S) {
             loop {
                 val e = await :cmd.jump
                 val from = S.system
-                set S.system = e@0
+                set S.system = e[0]
                 day()
-                print("== " ++ (W.systems@(S.system)).name)
+                print("== " ++ (W.systems[S.system]).name)
                 emit :enter [S.system]
                 rt.follow(from, S.system)
             }
         } with {
             val e = await :cmd.land
-            set S.planet = e@0
-            set S.system = (W.planets@(S.planet)).sys
+            set S.planet = e[0]
+            set S.system = (W.planets[S.planet]).sys
         }
 
         ;; LANDING (PlayerInfo::Land): the authorities, the missions,
         ;; then new ones.
         ::landing::
-        print("== landed on " ++ (W.planets@(S.planet)).name)
-        rt.fine(W.planets@(S.planet))
+        print("== landed on " ++ (W.planets[S.planet]).name)
+        rt.fine(W.planets[S.planet])
         rt.spawnings()
         emit :land [S.planet]
         ;; PlayerInfo::StepMissions checks again what the first pass
@@ -313,7 +313,7 @@ loop {
     rt.seed(fixed)
     set _G.W = data.copy(W0)
     loop _, e in S.changes {
-        rt.change(_G.Es@e)
+        rt.change(_G.Es[e])
     }
     pin game = spawn Game(S)
     ;; A loaded game lands again (PlayerInfo::Land, freshlyLoaded): the
@@ -325,8 +325,8 @@ loop {
         val line = io.read()
         until line == nil, false
         val sp = vector.find(line, " ")
-        val cmd = if sp => line@(0, sp) => line
-        val arg = if sp => line@(sp+1, #line) => ""
+        val cmd = if sp => line[0, sp] => line
+        val arg = if sp => line[sp+1, #line] => ""
         val c = to.tag(cmd, :name)
         match c {
             :save     => save(S, game)

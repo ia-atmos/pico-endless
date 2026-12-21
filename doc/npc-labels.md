@@ -56,7 +56,7 @@ par :any {
                 ::n0s0a0::
             } with {
                 ::n0s1a0w::                     ;; ships drawn: up to the most
-                if 1 < #(m.npcs@0).ships {      ;; the fleets may place; a ship
+                if 1 < #(m.npcs[0]).ships {      ;; the fleets may place; a ship
                     await :ship &[m.id, 0, 1, :destroy]   ;; not drawn passes
                 }
                 ::n0s1a0::

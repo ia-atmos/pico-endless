@@ -52,7 +52,7 @@ par :any {
         ::all::
         par :all {
             await :enter &[:s_han]
-            set m.at@0@0@2 = :d         ;; branch 0 of active, 0 of wps, 2 of all
+            set m.at[0][0][2] = :d         ;; branch 0 of active, 0 of wps, 2 of all
             ::d::
         } with { ... }
 ```
@@ -111,13 +111,13 @@ and a tag, `expected tag after the place`).
 ### G4. An `await` as a statement needs a block where a `goto` passes
 
 The author's rule (2026-12-16): an `await` is never in the middle of an
-expression. So `if (await :choice)@0 == 2 {...}` became a `val`, and a
+expression. So `if (await :choice)[0] == 2 {...}` became a `val`, and a
 `goto` may not skip a `val`: each one goes in a `do { }`.
 
 ```
 do {
     val c = await :choice
-    if c@0 == 2 {
+    if c[0] == 2 {
         return rt.declined(m)
     }
 }

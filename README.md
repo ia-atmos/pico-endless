@@ -33,6 +33,6 @@ repository (see `tools/env.sh` to point elsewhere):
 ../upstream/endless-sky/    tools/official.sh fetch && tools/official.sh build
 ```
 
-Pinned: lang `6484b0a` (main, 2026-12-20), env-pico `fa2b9bf`.
+Pinned: lang `81a8ec0` (branch index, 2026-12-21), env-pico `974fffc` (branch index).
 `sh tst/run.sh` is the suite; `ATMOS_FLAGS=--debug=asan sh tst/run.sh`
 runs it with the address sanitizer.

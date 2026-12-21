@@ -464,7 +464,7 @@ def conversation(m, node, convs):
             cases = ["    %d => %s" % (i, j) for i, j in cases if j]
             if cases:
                 # In a block: a `goto` may not skip a declaration.
-                L += ["do {", "    val c = await :choice", "    match c@0 {"]
+                L += ["do {", "    val c = await :choice", "    match c[0] {"]
                 L += ["    " + c for c in cases] + ["    }", "}"]
             else:
                 L.append("await :choice")
@@ -770,7 +770,7 @@ def task(m, convs):
               "        " + "\n    ".join(declined("        ")), "    }", "}"]
     elif dialog:
         L += ["rt.offer(m, %s)" % dialog] + eff
-        L += ["do {", "    val c = await :choice", "    if c@0 == 2 {",
+        L += ["do {", "    val c = await :choice", "    if c[0] == 2 {",
               "        " + "\n    ".join(declined("        ")), "    }", "}"]
     else:
         L += eff
@@ -839,7 +839,7 @@ def task(m, convs):
                     # A label before the level, for the path of a save
                     # (data.at) while the ship is awaited in it.
                     B += [ind + "::n%ds%da%dw::" % (i, j, a),
-                          ind + "if %d < #(m.npcs@%d).ships {" % (j, i), ind + "    " + w, ind + "}"]
+                          ind + "if %d < #(m.npcs[%d]).ships {" % (j, i), ind + "    " + w, ind + "}"]
                 else:
                     B += [ind + w]
                 B += [ind + "::n%ds%da%d::" % (i, j, a)]
@@ -859,7 +859,7 @@ def task(m, convs):
         # (PlayerInfo::StepMissions, freshlyLoaded).
         B += ["} with {", "    loop {", "        val e = await :land &[%s]" % dest]
         if visit:
-            B += ["        if !e@1 {"] + ["            " + l for l in visit] + ["        }"]
+            B += ["        if !e[1] {"] + ["            " + l for l in visit] + ["        }"]
         B += ["    }", "}"]
     has = cond(m["complete"])
     for o, k in m["outfits"]:
@@ -871,7 +871,7 @@ def task(m, convs):
             has += " && rt.here(m, %d, %s)" % (i, "true" if N["accompany"] else "false")
     B += ["::ret::", "loop {", "    val e = await :land &[%s]" % dest, "    until %s" % has]
     if visit:
-        B += ["    if !e@1 {"] + ["        " + l for l in visit] + ["    }"]
+        B += ["    if !e[1] {"] + ["        " + l for l in visit] + ["    }"]
     B += ["}", "rt.completed(m)"]
     if "complete" in m["on"]:
         B += action(m, m["on"]["complete"], convs)

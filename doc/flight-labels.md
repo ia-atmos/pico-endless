@@ -54,7 +54,7 @@ follow, `ships` does not list it, its objectives are ignored
 for good.
 
 In the port the two passes are data of the mission's record, beside the
-ships: `(m.npcs@n).spawned`, `(m.npcs@n).despawned`, set by
+ships: `(m.npcs[n]).spawned`, `(m.npcs[n]).despawned`, set by
 `rt.spawning(m)` at the same moments. Not labels: they are not phases
 of a task (nothing awaits them), they are what NPC keeps and saves, as
 `x.acts` (see D4).
@@ -104,7 +104,7 @@ par :any {
     loop {
         val e = await :land &[dest]
         until <to complete> && rt.here(m, 0, true)   ;; accompany
-        if !e@1 { ...on visit... }
+        if !e[1] { ...on visit... }
     }
     ...
 }

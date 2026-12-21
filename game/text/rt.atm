@@ -11,9 +11,9 @@ func key (s) {
         val c = if b>='A' && b<='Z' => b+32 => b
         if (c>='a' && c<='z') || (c>='0' && c<='9') {
             if sep && #out>0 {
-                set out@+ = '_'
+                set out[+] = '_'
             }
-            set out@+ = c
+            set out[+] = c
             set sep = false
         } else {
             set sep = true
@@ -36,11 +36,11 @@ func replace (s, a, b) {
     loop {
         val p, q = vector.find(s, a, i)
         until p == nil
-        set out ++= s@(i, p)
+        set out ++= s[i, p]
         set out ++= b
         set i = q
     }
-    set out ++= s@(i, #s)
+    set out ++= s[i, #s]
     out
 }
 
@@ -56,24 +56,24 @@ func list (ss) {
                 else        => ", "
             }
         }
-        set out ++= (W.systems@sy).name
+        set out ++= (W.systems[sy]).name
     }
     out
 }
 
 func sub (m, text) {
     val S, W = (_G.S, _G.W)
-    val I = _G.Ms@(m.id)
-    val dst = W.planets@(m.dest)
-    val sys = (W.systems@(dst.sys)).name
+    val I = _G.Ms[m.id]
+    val dst = W.planets[m.dest]
+    val sys = (W.systems[dst.sys]).name
     var t = text
     loop _, kv in m.subs {
-        set t = replace(t, kv@0, kv@1)
+        set t = replace(t, kv[0], kv[1])
     }
     set t = replace(t, "<first>", S.first)
     set t = replace(t, "<last>", S.last)
     set t = replace(t, "<ship>", S.ship)
-    set t = replace(t, "<origin>", (W.planets@(m.origin)).name)
+    set t = replace(t, "<origin>", (W.planets[m.origin]).name)
     set t = replace(t, "<destination>", dst.name ++ " in the " ++ sys ++ " system")
     set t = replace(t, "<planet>", dst.name)
     set t = replace(t, "<system>", sys)
@@ -96,7 +96,7 @@ func credits (n) {
         if i > 0 && mod(#d - i, 3) == 0 {
             set out ++= ","
         }
-        set out ++= d@(i, i+1)
+        set out ++= d[i, i+1]
     }
     out ++ " credits"
 }
@@ -106,7 +106,7 @@ func credits (n) {
 func jumps (a, b, max) {
     val W = _G.W
     val seen = []
-    set seen@a = true
+    set seen[a] = true
     var now = [a]
     var d = 0
     loop {
@@ -118,9 +118,9 @@ func jumps (a, b, max) {
         }
         val next = []
         loop _, x in now {
-            loop _, y in (W.systems@x).links {
-                if seen@y == nil {
-                    set seen@y = true
+            loop _, y in (W.systems[x]).links {
+                if seen[y] == nil {
+                    set seen[y] = true
                     vector.insert(next, y)
                 }
             }
@@ -139,11 +139,11 @@ func near (c, sy, lo, hi) {
 ;; The payment of a new mission (Mission::Instantiate, CalculateJumps): a
 ;; sum, and per jump and ton, from where it is offered to its destination.
 func payment (I, from, dest) {
-    val sum, per = (I.payment@0, I.payment@1)
+    val sum, per = (I.payment[0], I.payment[1])
     if per == 0 {
         return sum
     }
-    val j = jumps(from, (_G.W.planets@dest).sys, 1000000)
+    val j = jumps(from, (_G.W.planets[dest]).sys, 1000000)
     sum + ((j + 1) * (I.cargo + 10 * I.passengers) * per)
 }
 
@@ -154,7 +154,7 @@ func get (c) {
     if c == :c_credits {
         return _G.S.credits
     }
-    _G.S.cond@c || _G.W.reps@c || 0
+    _G.S.cond[c] || _G.W.reps[c] || 0
 }
 func landed (p) {
     if _G.S.planet == p => 1 => 0
@@ -163,7 +163,7 @@ func has (c) {
     get(c) != 0
 }
 func cset (c, v) {
-    set _G.S.cond@c = v
+    set _G.S.cond[c] = v
 }
 func add (c, d) {
     cset(c, get(c) + d)
@@ -171,7 +171,7 @@ func add (c, d) {
 ;; The condition of a mission `<name>: <what>`, its tag written by the
 ;; converter (counters).
 func counter (m, what) {
-    (_G.Ms@(m.id)).counters@what
+    (_G.Ms[m.id]).counters[what]
 }
 
 ;; RANDOM NUMBERS: the generator of the game (Random.cpp), mt19937_64 as
@@ -259,7 +259,7 @@ func inst (I, from, into) {
 func fine (p) {
     ;; No check where a mission has clearance (its destination).
     loop _, m in _G.S.missions {
-        if (_G.Ms@(m.id)).clearance && m.dest == p.id {
+        if (_G.Ms[m.id]).clearance && m.dest == p.id {
             return nil
         }
     }
@@ -279,7 +279,7 @@ func outfit (name, n) {
 
 func any (xs, tags) {
     loop _, t in tags {
-        if xs@t {
+        if xs[t] {
             return true
         }
     }
@@ -334,7 +334,7 @@ func event (e, days) {
         val day = _G.S.day + days
         var i = 0
         loop {
-            until i == #es || es@i.day > day
+            until i == #es || es[i].day > day
             set i += 1
         }
         vector.insert(es, i, [day=day, e=e])
@@ -344,14 +344,14 @@ func event (e, days) {
 ;; It happens (PlayerInfo::TriggerEvent): its condition and conditions,
 ;; then its changes to the world, kept in S.changes for the next load.
 func happen (e) {
-    val E = _G.Es@e
+    val E = _G.Es[e]
     if E.unknown {
         throw :error, "event \"" ++ E.name ++ "\": the port cannot change " ++ E.unknown
     }
     cset(E.cond, 1)
     loop _, c in E.changes {
-        if c@0 == :cond {
-            cset(c@1, c@2)
+        if c[0] == :cond {
+            cset(c[1], c[2])
         }
     }
     change(E)
@@ -363,22 +363,22 @@ func happen (e) {
 func change (E) {
     val W = _G.W
     loop _, c in E.changes {
-        match c@0 {
-            :gov      => set (W.systems@(c@1)).gov = c@2
+        match c[0] {
+            :gov      => set (W.systems[c[1]]).gov = c[2]
             :security => {
                 ;; A security of its own: checked even if not inhabited.
-                set (W.planets@(c@1)).security = c@2
-                set (W.planets@(c@1)).fine = true
+                set (W.planets[c[1]]).security = c[2]
+                set (W.planets[c[1]]).fine = true
             }
-            :served   => set (W.planets@(c@1)).fine = (W.planets@(c@1)).fine || !(W.planets@(c@1)).attrs.a_uninhabited
+            :served   => set (W.planets[c[1]]).fine = (W.planets[c[1]]).fine || !(W.planets[c[1]]).attrs.a_uninhabited
             :port     => {
-                val p = W.planets@(c@1)
+                val p = W.planets[c[1]]
                 set p.fine = p.fine || !p.attrs.a_uninhabited
                 set p.attrs.a_port = true
-                set p.attrs.a_spaceport = c@2 || nil
+                set p.attrs.a_spaceport = c[2] || nil
             }
-            :attr     => set (W.planets@(c@1)).attrs@(c@2) = true
-            :draw     => int(c@1)
+            :attr     => set (W.planets[c[1]]).attrs[c[2]] = true
+            :draw     => int(c[1])
             :cond     => nil
         }
     }
@@ -386,7 +386,7 @@ func change (E) {
 
 ;; The government of a planet: its own, or its system's.
 func gov (p) {
-    p.gov || (_G.W.systems@(p.sys)).gov
+    p.gov || (_G.W.systems[p.sys]).gov
 }
 func unmark (m, sy) {
     loop i, x in m.marks {
@@ -407,31 +407,31 @@ func unmark (m, sy) {
 func choose (xs) {
     var total = 0
     loop _, x in xs {
-        set total += x@0
+        set total += x[0]
     }
     var r = int(total)
     loop _, x in xs {
-        if r < x@0 {
-            return x@1
+        if r < x[0] {
+            return x[1]
         }
-        set r -= x@0
+        set r -= x[0]
     }
 }
 
 ;; Phrase::Get: a sentence, then each part: a choice of words and phrases,
 ;; or replacements over what came before.
 func phrase (k) {
-    val P = _G.Sh.phrases@k
-    val sen = P@(int(#P))
+    val P = _G.Sh.phrases[k]
+    val sen = P[int(#P)]
     var out = data.copy("")
     loop _, part in sen {
-        if part@0 == :w {
-            loop _, e in choose(part@1) {
+        if part[0] == :w {
+            loop _, e in choose(part[1]) {
                 set out ++= if is.type(e, :tag) => phrase(e) => e
             }
         } else {
-            loop _, pr in part@1 {
-                set out = replace(out, pr@0, pr@1)
+            loop _, pr in part[1] {
+                set out = replace(out, pr[0], pr[1])
             }
         }
     }
@@ -457,13 +457,13 @@ func choices (shops, sy, max) {
     val seen = []
     if max > 0 {
         if shops == nil {
-            val around = [sy] ++ (W.systems@sy).links
+            val around = [sy] ++ (W.systems[sy]).links
             loop _, x in around {
                 loop _, p in W.planets {
                     if p.sys == x {
                         loop _, sh in p.shops {
-                            loop _, o in Sh.shops@sh {
-                                set seen@o = true
+                            loop _, o in Sh.shops[sh] {
+                                set seen[o] = true
                             }
                         }
                     }
@@ -471,15 +471,15 @@ func choices (shops, sy, max) {
             }
         } else {
             loop _, sh in shops {
-                loop _, o in Sh.shops@sh {
-                    set seen@o = true
+                loop _, o in Sh.shops[sh] {
+                    set seen[o] = true
                 }
             }
         }
     }
     val out = []
     loop o, _ in seen {
-        val O = Sh.outfits@o
+        val O = Sh.outfits[o]
         if O.mass > 0 && O.mass < max && O.cost > 0 {
             vector.insert(out, O.mass)
         }
@@ -521,7 +521,7 @@ func load (F, M, sy) {
                 set tons += int(free) + 1
             }
             #outs > 0 => {
-                val w = outs@(int(#outs))
+                val w = outs[int(#outs)]
                 set mass += (int(math.floor(free / w)) + 1) * w
             }
         }
@@ -557,11 +557,11 @@ func place1 (sy, moving, period) {
 
 ;; Fleet::Enter: it comes from a system linked to its own.
 func enter (x, sy, moving, period) {
-    val ls = (_G.W.systems@sy).links
+    val ls = (_G.W.systems[sy]).links
     if #ls == 0 {
         return place1(sy, moving, period)
     }
-    set x.sys = ls@(int(#ls))
+    set x.sys = ls[int(#ls)]
     int(65536)
     real()
     settle(period)
@@ -578,7 +578,7 @@ func fleet (F, sy, ships, periods) {
     }
     val placed = []
     loop _, md in v {
-        val M = Sh.models@md
+        val M = Sh.models[md]
         val ph = if M.carried && F.fighters => F.fighters => F.names
         vector.insert(placed, [name=(if ph => phrase(ph) => ""), model=md, sys=sy, acts=[]])
     }
@@ -592,7 +592,7 @@ func fleet (F, sy, ships, periods) {
         settle(F.period || 240)
         vector.insert(ships, 0, x)
         vector.insert(periods, 0, F.period || 240)
-        load(F, Sh.models@(x.model), sy)
+        load(F, Sh.models[x.model], sy)
     }
 }
 
@@ -605,7 +605,7 @@ func pick (c, lo, hi) {
             vector.insert(xs, k)
         }
     }
-    if #xs > 0 => xs@(int(#xs)) => nil
+    if #xs > 0 => xs[int(#xs)] => nil
 }
 
 ;; The NPCs of a new mission (Mission::Instantiate, NPC::Instantiate),
@@ -614,7 +614,7 @@ func pick (c, lo, hi) {
 func npcs (I, from, into) {
     val out = []
     loop _, N in I.npcs {
-        val at = N.near && pick(N.near@0, N.near@1, N.near@2)
+        val at = N.near && pick(N.near[0], N.near[1], N.near[2])
         val sy = ifs {
             N.sys == :dest => into
             N.sys != nil   => N.sys
@@ -627,10 +627,10 @@ func npcs (I, from, into) {
             vector.insert(periods, 240)
         }
         loop _, f in N.fleets {
-            fleet(_G.Sh.fleets@f, sy, ships, periods)
+            fleet(_G.Sh.fleets[f], sy, ships, periods)
         }
         loop i, x in ships {
-            val period = N.period || periods@i
+            val period = N.period || periods[i]
             if N.entering {
                 enter(x, sy, !N.derelict, period)
             } else {
@@ -640,7 +640,7 @@ func npcs (I, from, into) {
         ;; Their cargo, if the NPC says it (FleetCargo::SetCargo).
         if N.cargo {
             loop _, x in ships {
-                load(N.cargo, _G.Sh.models@(x.model), x.sys)
+                load(N.cargo, _G.Sh.models[x.model], x.sys)
             }
         }
         loop _, n in N.draws {
@@ -660,7 +660,7 @@ func npcs (I, from, into) {
 ;; keeps and saves them.
 func spawning (m) {
     loop i, n in m.npcs {
-        val N = (_G.Ms@(m.id)).npcs@i
+        val N = (_G.Ms[m.id]).npcs[i]
         if !n.spawned {
             set n.spawned = N.spawn()
         }
@@ -682,29 +682,29 @@ func flying (n) {
 
 ;; Destroyed or captured: no longer counts.
 func gone (x) {
-    x.acts@(:destroy) || x.acts@(:capture)
+    x.acts[:destroy] || x.acts[:capture]
 }
 
 ;; Disabled, or derelict and not assisted: it cannot move.
 func stuck (N, x) {
-    x.acts@(:disable) || (N.derelict && !x.acts@(:assist))
+    x.acts[:disable] || (N.derelict && !x.acts[:assist])
 }
 
 ;; NPC::HasFailed: in flight, a ship destroyed that had to be saved, or
 ;; with an action still to do.
 func lost1 (m, n) {
-    val N = (_G.Ms@(m.id)).npcs@n
-    val it = m.npcs@n
+    val N = (_G.Ms[m.id]).npcs[n]
+    val it = m.npcs[n]
     if !flying(it) {
         return false
     }
     loop _, x in it.ships {
-        if x.acts@(:destroy) {
+        if x.acts[:destroy] {
             if N.save {
                 return true
             }
             loop _, a in N.acts {
-                if !x.acts@a {
+                if !x.acts[a] {
                     return true
                 }
             }
@@ -725,8 +725,8 @@ func lost (m) {
 ;; that counts is where the player is and can move, or not so. An NPC not
 ;; in flight is ignored.
 func here (m, n, want) {
-    val N = (_G.Ms@(m.id)).npcs@n
-    val it = m.npcs@n
+    val N = (_G.Ms[m.id]).npcs[n]
+    val it = m.npcs[n]
     if !flying(it) {
         return true
     }
@@ -745,7 +745,7 @@ func here (m, n, want) {
 func follow (from, into) {
     loop _, m in _G.S.missions {
         loop i, it in m.npcs {
-            val N = (_G.Ms@(m.id)).npcs@i
+            val N = (_G.Ms[m.id]).npcs[i]
             if N.escort && flying(it) {
                 loop _, x in it.ships {
                     if x.sys == from && !gone(x) && !stuck(N, x) {
@@ -761,9 +761,9 @@ func follow (from, into) {
 ;; saved with it). An assist repairs it.
 func record (x, act) {
     if act == :assist {
-        set x.acts@(:disable) = nil
+        set x.acts[:disable] = nil
     }
-    set x.acts@act = true
+    set x.acts[act] = true
 }
 
 ;; THE LIFE OF A MISSION (the counters of Mission::Do)
@@ -781,11 +781,11 @@ func accepted (m) {
     ;; From the offered to the list of the player, first if it is offered
     ;; once (PlayerInfo::MissionCallback, Mission::IsUnique).
     val ms = _G.S.missions
-    vector.insert(ms, (if (_G.Ms@(m.id)).unique => 0 => #ms), forget(m))
+    vector.insert(ms, (if (_G.Ms[m.id]).unique => 0 => #ms), forget(m))
     add(counter(m, :offered), 1)
     add(counter(m, :active), 1)
     spawning(m)
-    print("[accepted] " ++ sub(m, (_G.Ms@(m.id)).title))
+    print("[accepted] " ++ sub(m, (_G.Ms[m.id]).title))
 }
 func declined (m) {
     add(counter(m, :offered), 1)
@@ -811,7 +811,7 @@ func space (I) {
     val F = _G.S.flagship
     var cargo, bunks = (F.cargo, F.bunks - F.crew)
     loop _, x in _G.S.missions {
-        val J = _G.Ms@(x.id)
+        val J = _G.Ms[x.id]
         set cargo -= J.cargo
         set bunks -= J.passengers
     }
@@ -822,7 +822,7 @@ func completed (m) {
     add(counter(m, :active), -1)
     add(counter(m, :done), 1)
     forget(m)
-    print("[completed] " ++ sub(m, (_G.Ms@(m.id)).title))
+    print("[completed] " ++ sub(m, (_G.Ms[m.id]).title))
 }
 
 [
