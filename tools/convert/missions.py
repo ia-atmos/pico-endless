@@ -913,6 +913,7 @@ def info(m):
     return ("    m_%s = [\n        name=%s, title=%s, task=M_%s, place=%s, minor=%s, nb=%s, ui=%s, unique=%s,\n"
             "        dest=%s, wps=&[%s], marks=&[%s], inst=&[%s],\n"
             "        passengers=%d, cargo=%d, payment=&[%d, %d], blocked=%s, clearance=%s,\n"
+            "        counters=&[%s],\n"
             "        npcs=%s[%s],\n"
             "        subs=\\() { %s },\n        can=\\(p) { %s },\n    ],\n"
             % (m["key"], s(m["name"]), s(m.get("title", m["name"])), m["key"], m["where"],
@@ -922,6 +923,10 @@ def info(m):
                ", ".join(w[0] for w in m["wps"]), ", ".join(w[0] for w in m["marks"]),
                ", ".join(str(d) for d in draws(m)), m["passengers"], m["cargo"],
                m["payment"][0], m["payment"][1], s(m["blocked"]) if m["blocked"] else "nil", "true" if m["clearance"] else "false",
+               # The conditions of its life (Mission::Do): tags, not texts
+               # built at run time.
+               ", ".join("%s=:c_%s" % (w, key(m["name"] + ": " + w))
+                         for w in ("offered", "active", "declined", "failed", "done")),
                # Constant, but for the conditions of spawning (functions).
                "" if any(N["spawn"] != "nil" or N["despawn"] != "nil" for N in m["npcs"]) else "&",
                ", ".join(npc_info(N) for N in m["npcs"]), subs(m), can))

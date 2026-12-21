@@ -22,6 +22,10 @@ func key (s) {
     out
 }
 
+;; The tag of a name that a command of the script gives (`jump Sabik`,
+;; `cond FW Escort 1: done`): a text from outside, made a tag where it
+;; enters. The names of the data are tags already, written by the
+;; converter.
 func totag (prefix, s) {
     to.tag(prefix ++ key(s), :name)
 }
@@ -164,8 +168,10 @@ func cset (c, v) {
 func add (c, d) {
     cset(c, get(c) + d)
 }
+;; The condition of a mission `<name>: <what>`, its tag written by the
+;; converter (counters).
 func counter (m, what) {
-    totag("c_", (_G.Ms@(m.id)).name ++ ": " ++ what)
+    (_G.Ms@(m.id)).counters@what
 }
 
 ;; RANDOM NUMBERS: the generator of the game (Random.cpp), mt19937_64 as
@@ -776,14 +782,14 @@ func accepted (m) {
     ;; once (PlayerInfo::MissionCallback, Mission::IsUnique).
     val ms = _G.S.missions
     vector.insert(ms, (if (_G.Ms@(m.id)).unique => 0 => #ms), forget(m))
-    add(counter(m, "offered"), 1)
-    add(counter(m, "active"), 1)
+    add(counter(m, :offered), 1)
+    add(counter(m, :active), 1)
     spawning(m)
     print("[accepted] " ++ sub(m, (_G.Ms@(m.id)).title))
 }
 func declined (m) {
-    add(counter(m, "offered"), 1)
-    add(counter(m, "declined"), 1)
+    add(counter(m, :offered), 1)
+    add(counter(m, :declined), 1)
     forget(m)
     :decline
 }
@@ -793,8 +799,8 @@ func deferred (m) {
     :defer
 }
 func failed (m) {
-    add(counter(m, "active"), -1)
-    add(counter(m, "failed"), 1)
+    add(counter(m, :active), -1)
+    add(counter(m, :failed), 1)
     forget(m)
 }
 
@@ -813,8 +819,8 @@ func space (I) {
 }
 
 func completed (m) {
-    add(counter(m, "active"), -1)
-    add(counter(m, "done"), 1)
+    add(counter(m, :active), -1)
+    add(counter(m, :done), 1)
     forget(m)
     print("[completed] " ++ sub(m, (_G.Ms@(m.id)).title))
 }
